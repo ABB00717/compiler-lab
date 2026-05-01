@@ -1,3 +1,6 @@
 src/lex.yy.c
 src/main
+src/parser
+src/y.tab.c
+src/y.tab.h
 *.o
