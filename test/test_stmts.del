@@ -1,0 +1,22 @@
+program test_stmts;
+var
+  a, b, c : integer;
+begin
+  a := 10;
+  b := a + 20 * 5;
+  c := -b mod 3;
+  if (a > b) then
+    write a;
+  else
+    writeln b;
+  
+  while (a < 100) do
+    a := a + 1;
+    
+  repeat
+    b := b - 1;
+  until b = 0;
+  
+  for c := 1 to 10 do
+    write c;
+end test_stmts.

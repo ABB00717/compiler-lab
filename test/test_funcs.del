@@ -1,0 +1,18 @@
+program test_funcs;
+var
+  res : integer;
+
+function add(x : integer, y : integer) : integer;
+begin
+  return x + y;
+end add;
+
+procedure printVal(v : integer);
+begin
+  write v;
+end printVal;
+
+begin
+  res := add(10, 20);
+  printVal(res);
+end test_funcs.

@@ -1,0 +1,6 @@
+program test_error;
+var
+  a : integer;
+begin
+  b := 10;
+end test_error.

@@ -1,0 +1,12 @@
+program test_scope;
+var
+  a : integer;
+procedure sub;
+var
+  a : integer;
+begin
+  a := 10;
+end sub;
+begin
+  a := 5;
+end test_scope.
