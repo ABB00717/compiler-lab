@@ -184,6 +184,7 @@ statement_list:
 statement:
     simple_stmt
     | struct_stmt
+    | /* empty statement */
     ;
 
 simple_stmt:
