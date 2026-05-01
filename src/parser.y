@@ -46,6 +46,10 @@ char* pop_block_id() {
 %left '+' '-'
 %left '*' '/' MOD
 %right UMINUS
+%nonassoc IF_WITHOUT_ELSE
+%nonassoc ELSE
+
+%type <s_val> optional_id
 
 %%
 
@@ -55,19 +59,34 @@ program:
         push_scope();
         insert_symbol($2, CLASS_FUNC, TYPE_VOID);
         push_block_id($2);
-    } ';' 
+    } optional_semi
     declarations
     subprogram_declarations
     compound_statement
-    ID {
+    optional_id {
         char *start_id = pop_block_id();
-        if (strcasecmp(start_id, $8) != 0) {
+        if ($8 && strcasecmp(start_id, $8) != 0) {
             fprintf(stderr, "Semantic Error: Program end ID '%s' does not match start ID '%s'.\n", $8, start_id);
         }
         free(start_id);
         pop_scope();
     }
+    optional_dot
+    ;
+
+optional_id:
+    ID { $$ = $1; }
+    | /* empty */ { $$ = NULL; }
+    ;
+
+optional_semi:
+    ';'
+    | /* empty */
+    ;
+
+optional_dot:
     '.'
+    | /* empty */
     ;
 
 /* 2. Declarations */
@@ -133,10 +152,10 @@ subprogram_list:
 subprogram_decl:
     subprogram_head { push_scope(); }
     declarations
-    compound_statement
-    ID {
+    compound_statement_no_pop
+    optional_id {
         char *start_id = pop_block_id();
-        if (strcasecmp(start_id, $5) != 0) {
+        if ($5 && strcasecmp(start_id, $5) != 0) {
             fprintf(stderr, "Semantic Error: Subprogram end ID '%s' does not match start ID '%s'.\n", $5, start_id);
         }
         free(start_id);
@@ -145,8 +164,8 @@ subprogram_decl:
     ;
 
 subprogram_head:
-    FUNCTION ID { push_block_id($2); } formal_args ':' type ';' { insert_symbol($2, CLASS_FUNC, TYPE_VOID); }
-    | PROCEDURE ID { push_block_id($2); } formal_args ';' { insert_symbol($2, CLASS_PROC, TYPE_VOID); }
+    FUNCTION ID { push_block_id($2); } formal_args ':' type optional_semi { insert_symbol($2, CLASS_FUNC, TYPE_VOID); }
+    | PROCEDURE ID { push_block_id($2); } formal_args optional_semi { insert_symbol($2, CLASS_PROC, TYPE_VOID); }
     ;
 
 formal_args:
@@ -156,7 +175,9 @@ formal_args:
 
 parameter_list:
     parameter_item
+    | parameter_list ',' parameter_item
     | parameter_list ';' parameter_item
+    | /* empty */
     ;
 
 parameter_item:
@@ -170,6 +191,12 @@ identifier_list_param:
 
 /* 4. Statements */
 compound_statement:
+    BEGIN_ { push_scope(); }
+    statement_list
+    END { pop_scope(); }
+    ;
+
+compound_statement_no_pop:
     BEGIN_
     statement_list
     END
@@ -236,7 +263,7 @@ struct_stmt:
     ;
 
 if_stmt:
-    IF expression THEN statement
+    IF expression THEN statement %prec IF_WITHOUT_ELSE
     | IF expression THEN statement ELSE statement
     ;
 

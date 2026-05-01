@@ -70,7 +70,7 @@ void to_upper(char* dest, const char* src) {
 
 [+-]?[0-9]+\.[0-9]+([eE][+-]?[0-9]+)? { tokenReal(REAL_LIT, atof(yytext)); }
 
-[a-zA-Z][a-zA-Z0-9]* {
+[a-zA-Z][a-zA-Z0-9_]* {
     // Case-insensitive keyword check
     for (int i = 0; i < NUM_KEYWORDS; i++) {
         if (strcasecmp(yytext, keywords[i].name) == 0) {
