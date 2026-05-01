@@ -1,0 +1,311 @@
+%{
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "symtab.h"
+
+extern int linenum;
+extern char buf[];
+extern int yylex();
+void yyerror(const char *s);
+
+/* Temporary storage for block identifiers to check consistency */
+char *block_stack[100];
+int block_top = -1;
+
+void push_block_id(const char *id) {
+    block_stack[++block_top] = strdup(id);
+}
+
+char* pop_block_id() {
+    return block_stack[block_top--];
+}
+%}
+
+%union {
+    int i_val;
+    double r_val;
+    char *s_val;
+}
+
+/* Token Definitions */
+%token <s_val> ID
+%token <i_val> INT_LIT
+%token <r_val> REAL_LIT
+%token <s_val> STR_LIT
+
+%token AND MOD NOT OR
+%token ARRAY BOOLEAN BEGIN_ CASE CONST CONTINUE DO DOWNTO ELSE END EXIT FALSE FOR FUNCTION GOTO IF IN INTEGER LOOP OF PROCEDURE PROGRAM REPEAT RETURN REAL STRING THEN TO TRUE TYPE UNTIL VAR WHILE WRITE WRITELN
+%token LE GE NE ASSIGN
+
+/* Operator Precedence and Associativity */
+%left OR
+%left AND
+%right NOT
+%nonassoc '<' LE '=' GE '>' NE
+%left '+' '-'
+%left '*' '/' MOD
+%right UMINUS
+
+%%
+
+/* 1. Program Structure */
+program:
+    PROGRAM ID {
+        push_scope();
+        insert_symbol($2, CLASS_FUNC, TYPE_VOID);
+        push_block_id($2);
+    } ';' 
+    declarations
+    subprogram_declarations
+    compound_statement
+    ID {
+        char *start_id = pop_block_id();
+        if (strcasecmp(start_id, $9) != 0) {
+            fprintf(stderr, "Semantic Error: Program end ID '%s' does not match start ID '%s'.\n", $9, start_id);
+        }
+        free(start_id);
+        pop_scope();
+    }
+    '.'
+    ;
+
+/* 2. Declarations */
+declarations:
+    const_decls var_decls
+    ;
+
+const_decls:
+    CONST const_list
+    | /* empty */
+    ;
+
+const_list:
+    const_item
+    | const_list const_item
+    ;
+
+const_item:
+    ID '=' expression ';' {
+        insert_symbol($1, CLASS_CONST, TYPE_VOID); // Simple placeholder for Project 2
+    }
+    ;
+
+var_decls:
+    VAR var_list
+    | /* empty */
+    ;
+
+var_list:
+    var_item
+    | var_list var_item
+    ;
+
+var_item:
+    identifier_list ':' type ';'
+    | identifier_list ':' type '=' expression ';'
+    ;
+
+identifier_list:
+    ID { insert_symbol($1, CLASS_VAR, TYPE_VOID); }
+    | identifier_list ',' ID { insert_symbol($3, CLASS_VAR, TYPE_VOID); }
+    ;
+
+type:
+    INTEGER
+    | REAL
+    | STRING
+    | BOOLEAN
+    | ARRAY '[' INT_LIT ',' INT_LIT ']' OF type
+    ;
+
+/* 3. Subprograms */
+subprogram_declarations:
+    subprogram_list
+    | /* empty */
+    ;
+
+subprogram_list:
+    subprogram_decl ';'
+    | subprogram_list subprogram_decl ';'
+    ;
+
+subprogram_decl:
+    subprogram_head { push_scope(); }
+    declarations
+    compound_statement
+    ID {
+        char *start_id = pop_block_id();
+        if (strcasecmp(start_id, $5) != 0) {
+            fprintf(stderr, "Semantic Error: Subprogram end ID '%s' does not match start ID '%s'.\n", $5, start_id);
+        }
+        free(start_id);
+        pop_scope();
+    }
+    ;
+
+subprogram_head:
+    FUNCTION ID { push_block_id($2); } formal_args ':' type ';' { insert_symbol($2, CLASS_FUNC, TYPE_VOID); }
+    | PROCEDURE ID { push_block_id($2); } formal_args ';' { insert_symbol($2, CLASS_PROC, TYPE_VOID); }
+    ;
+
+formal_args:
+    '(' parameter_list ')'
+    | /* empty */
+    ;
+
+parameter_list:
+    parameter_item
+    | parameter_list ';' parameter_item
+    ;
+
+parameter_item:
+    identifier_list_param ':' type
+    ;
+
+identifier_list_param:
+    ID { insert_symbol($1, CLASS_PARAM, TYPE_VOID); }
+    | identifier_list_param ',' ID { insert_symbol($3, CLASS_PARAM, TYPE_VOID); }
+    ;
+
+/* 4. Statements */
+compound_statement:
+    BEGIN_
+    statement_list
+    END
+    ;
+
+statement_list:
+    statement
+    | statement_list ';' statement
+    | /* empty */
+    ;
+
+statement:
+    simple_stmt
+    | struct_stmt
+    ;
+
+simple_stmt:
+    assignment_stmt
+    | proc_invocation
+    | read_stmt
+    | write_stmt
+    | return_stmt
+    ;
+
+assignment_stmt:
+    ID ASSIGN expression
+    | ID '[' expression ']' ASSIGN expression
+    ;
+
+proc_invocation:
+    ID '(' expression_list ')'
+    | ID
+    ;
+
+read_stmt:
+    /* READ is not a token in main.l yet, but let's assume it might be needed or handled as ID */
+    ID '(' identifier_list_read ')' 
+    ;
+
+identifier_list_read:
+    ID
+    | identifier_list_read ',' ID
+    ;
+
+write_stmt:
+    WRITE expression
+    | WRITE '(' expression_list ')'
+    | WRITELN expression
+    | WRITELN '(' expression_list ')'
+    ;
+
+return_stmt:
+    RETURN
+    | RETURN expression
+    ;
+
+struct_stmt:
+    compound_statement
+    | if_stmt
+    | while_stmt
+    | for_stmt
+    | repeat_stmt
+    ;
+
+if_stmt:
+    IF expression THEN statement
+    | IF expression THEN statement ELSE statement
+    ;
+
+while_stmt:
+    WHILE expression DO statement
+    ;
+
+for_stmt:
+    FOR ID ASSIGN expression TO expression DO statement
+    ;
+
+repeat_stmt:
+    REPEAT statement_list UNTIL expression
+    ;
+
+/* 5. Expressions */
+expression_list:
+    expression
+    | expression_list ',' expression
+    | /* empty */
+    ;
+
+expression:
+    INT_LIT
+    | REAL_LIT
+    | STR_LIT
+    | TRUE
+    | FALSE
+    | ID
+    | ID '[' expression ']'
+    | ID '(' expression_list ')'
+    | '(' expression ')'
+    | '-' expression %prec UMINUS
+    | NOT expression
+    | expression '+' expression
+    | expression '-' expression
+    | expression '*' expression
+    | expression '/' expression
+    | expression MOD expression
+    | expression '<' expression
+    | expression LE expression
+    | expression '=' expression
+    | expression GE expression
+    | expression '>' expression
+    | expression NE expression
+    | expression AND expression
+    | expression OR expression
+    ;
+
+%%
+
+#include "lex.yy.c"
+
+void yyerror(const char *s) {
+    fprintf(stderr, "Line %d: %s\n", linenum, buf);
+    fprintf(stderr, "Error: %s\n", s);
+}
+
+int main(int argc, char **argv) {
+    if (argc > 1) {
+        FILE *file = fopen(argv[1], "r");
+        if (!file) {
+            fprintf(stderr, "Could not open %s\n", argv[1]);
+            return 1;
+        }
+        yyin = file;
+    }
+    
+    if (yyparse() == 0) {
+        printf("\nParsing successful!\n");
+    }
+    return 0;
+}
