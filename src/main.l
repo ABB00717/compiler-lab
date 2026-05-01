@@ -29,7 +29,7 @@ Keyword keywords[] = {
     {"in", IN}, {"integer", INTEGER}, {"loop", LOOP}, {"of", OF}, {"procedure", PROCEDURE}, {"program", PROGRAM}, {"repeat", REPEAT}, {"return", RETURN}, {"real", REAL}, {"string", STRING}, {"then", THEN}, {"to", TO}, {"true", TRUE}, {"type", TYPE}, {"until", UNTIL}, {"var", VAR},
     {"while", WHILE}, {"write", WRITE}, {"writeln", WRITELN}, {"read", READ}
 };
-#define NUM_KEYWORDS 39
+#define NUM_KEYWORDS 40
 
 void to_upper(char* dest, const char* src) {
     while(*src) {
@@ -53,8 +53,6 @@ void to_upper(char* dest, const char* src) {
 ")"         { token(')'); }
 "["         { token('['); }
 "]"         { token(']'); }
-"{"         { token('{'); }
-"}"         { token('}'); }
 
 "+"         { token('+'); }
 "-"         { token('-'); }
@@ -110,7 +108,9 @@ void to_upper(char* dest, const char* src) {
 }
 <CPP_COMMENT>. { LIST; }
 
+"{"         { LIST; BEGIN(C_COMMENT); }
 "(*"        { LIST; BEGIN(C_COMMENT); }
+<C_COMMENT>"}"  { LIST; BEGIN(INITIAL); }
 <C_COMMENT>"*)" { LIST; BEGIN(INITIAL); }
 <C_COMMENT>\n {
     LIST;
