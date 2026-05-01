@@ -5,21 +5,21 @@
 ## 目錄導覽
 
 1.  **[Delphi- 語言規範 (spec.md)](spec.md)**
-    *   定義了 Delphi- 的正式 BNF 語法。
-    *   說明了運算子優先級、宣告規範與控制流邏輯。
-    *   適合作為語言的使用者手冊（Manual）。
+    - 定義了 Delphi- 的正式 BNF 語法。
+    - 說明了運算子優先級、宣告規範與控制流邏輯。
+    - 適合作為語言的使用者手冊（Manual）。
 
 2.  **[實作思維與架構導覽 (implementation.md)](implementation.md)**
-    *   記錄了從 Lexer 到 Yacc 的開發決策。
-    *   解釋了為什麼選擇 Bottom-up LALR(1) 以及如何處理語法歧義。
-    *   符號表（Symbol Table）的巢狀設計細節。
+    - 記錄了從 Lexer 到 Yacc 的開發決策。
+    - 解釋了為什麼選擇 Bottom-up LALR(1) 以及如何處理語法歧義。
+    - 符號表（Symbol Table）的巢狀設計細節。
 
 3.  **[符號表與範疇管理 (symtab.md)](symtab.md)**
-    *   專注於符號表的資料結構設計與 C 語言介面定義。
+    - 專注於符號表的資料結構設計與 C 語言介面定義。
 
 4.  **[編譯與測試指南 (usage.md)](usage.md)**
-    *   如何使用 Makefile 建立專案。
-    *   如何執行測試案例並解讀輸出。
+    - 如何使用 Makefile 建立專案。
+    - 如何執行測試案例並解讀輸出。
 
 ## 文學程式設計實踐
 
