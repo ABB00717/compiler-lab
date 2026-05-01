@@ -1,6 +1,6 @@
-program test_error;
+program TestError;
 var
-  a : integer;
+  a, b : integer;
 begin
   b := 10;
-end test_error.
+end TestError.

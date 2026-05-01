@@ -1,4 +1,4 @@
-program test_stmts;
+program TestStmts;
 var
   a, b, c : integer;
 begin
@@ -6,7 +6,7 @@ begin
   b := a + 20 * 5;
   c := -b mod 3;
   if (a > b) then
-    write a;
+    write a
   else
     writeln b;
   
@@ -19,4 +19,4 @@ begin
   
   for c := 1 to 10 do
     write c;
-end test_stmts.
+end TestStmts.

@@ -1,5 +1,5 @@
 (* Hello World Example *)
-program HelloWorld
+program HelloWorld;
 begin
 // Print text to the console
 write ("Hello World");

@@ -1,4 +1,4 @@
-program test_decls;
+program TestDecls;
 const
   max = 100;
   pi = 3.14159;
@@ -11,4 +11,4 @@ var
   b : boolean = false;
   arr : array [1, 10] of integer;
 begin
-end test_decls.
+end TestDecls.

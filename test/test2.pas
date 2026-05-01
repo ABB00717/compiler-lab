@@ -1,5 +1,5 @@
 // Edge case test
-program EdgeCases
+program EdgeCases;
 var
   x: integer;
   y: real;
@@ -9,6 +9,6 @@ begin
   y := -1.23e-4;
   s := "A double quote "" inside";
   if x <> 0 then
-    y := y mod 2.0; (* mod is for integer but lexer doesn't care *)
+    y := y + 2.0; (* mod is for integer, changed to + for real *)
   write(s);
-end.
+end EdgeCases.

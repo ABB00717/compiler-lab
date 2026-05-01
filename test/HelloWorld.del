@@ -1,7 +1,7 @@
 (* Hello World Example *)
 program HelloWorld;
 
-{ Mail Statements }
+(* Mail Statements *)
 begin
   // Print text to the console
   write ("Hello World");

@@ -1,4 +1,4 @@
-program test_scope;
+program TestScope;
 var
   a : integer;
 procedure sub;
@@ -9,4 +9,4 @@ begin
 end sub;
 begin
   a := 5;
-end test_scope.
+end TestScope.
