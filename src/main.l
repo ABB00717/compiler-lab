@@ -2,77 +2,32 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h> /* for strcasecmp */
+#include <strings.h>
+#include "y.tab.h"
 
 #define MAX_LINE_LENG 256
 
+/* Revised macros for Project 2 to return tokens to Yacc */
 #define LIST     strcat(buf, yytext)
-#define token(t) { LIST; printf("<%s>\n", t); }
-#define tokenInteger(t, i) { LIST; printf("<%s:%d>\n", t, i); }
-#define tokenString(t, s) { LIST; printf("<%s:%s>\n", t, s); }
+#define token(t) { LIST; return t; }
+#define tokenInteger(t, i) { LIST; yylval.i_val = i; return t; }
+#define tokenReal(t, r) { LIST; yylval.r_val = r; return t; }
+#define tokenString(t, s) { LIST; yylval.s_val = strdup(s); return t; }
 
 int linenum = 1;
 char buf[MAX_LINE_LENG];
 
-#define HASH_SIZE 1009
-typedef struct SymNode {
+/* Keywords table for case-insensitive lookup */
+typedef struct {
     char *name;
-    struct SymNode *next;
-} SymNode;
+    int token;
+} Keyword;
 
-SymNode *sym_table[HASH_SIZE];
-char *sym_order[HASH_SIZE];
-int sym_cnt = 0;
-
-void create() {
-    for (int i = 0; i < HASH_SIZE; i++) {
-        sym_table[i] = NULL;
-    }
-    sym_cnt = 0;
-}
-
-unsigned int hash(const char *str) {
-    unsigned int h = 0;
-    while (*str) {
-        // h = h * 33 + *str++;
-        h = (h << 5) + h + *str++;
-    }
-    return h % HASH_SIZE;
-}
-
-int lookup(const char *s) {
-    unsigned int idx = hash(s);
-    SymNode *curr = sym_table[idx];
-    while (curr) {
-        if (strcmp(curr->name, s) == 0) return idx;
-        curr = curr->next;
-    }
-    return -1;
-}
-
-int insert(const char *s) {
-    if (lookup(s) != -1) return lookup(s);
-    unsigned int idx = hash(s);
-    SymNode *node = (SymNode *)malloc(sizeof(SymNode));
-    node->name = strdup(s);
-    node->next = sym_table[idx];
-    sym_table[idx] = node;
-    sym_order[sym_cnt++] = node->name;
-    return idx;
-}
-
-void dump() {
-    printf("Symbol Table:\n");
-    for (int i = 0; i < sym_cnt; i++) {
-        printf("%s\n", sym_order[i]);
-    }
-}
-
-const char* keywords[] = {
-    "and", "mod", "not", "or",
-    "array", "boolean", "begin", "case", "const", "continue", "do", "downto", "else", "end", "exit", "false", "for", "function", "goto", "if",
-    "in", "integer", "loop", "of", "procedure", "program", "repeat", "return", "real", "string", "then", "to", "true", "type", "until", "var",
-    "while", "write", "writeln"
+Keyword keywords[] = {
+    {"and", AND}, {"mod", MOD}, {"not", NOT}, {"or", OR},
+    {"array", ARRAY}, {"boolean", BOOLEAN}, {"begin", BEGIN_}, {"case", CASE}, {"const", CONST}, {"continue", CONTINUE}, {"do", DO}, {"downto", DOWNTO}, {"else", ELSE}, {"end", END}, {"exit", EXIT}, {"false", FALSE}, {"for", FOR}, {"function", FUNCTION}, {"goto", GOTO}, {"if", IF},
+    {"in", IN}, {"integer", INTEGER}, {"loop", LOOP}, {"of", OF}, {"procedure", PROCEDURE}, {"program", PROGRAM}, {"repeat", REPEAT}, {"return", RETURN}, {"real", REAL}, {"string", STRING}, {"then", THEN}, {"to", TO}, {"true", TRUE}, {"type", TYPE}, {"until", UNTIL}, {"var", VAR},
+    {"while", WHILE}, {"write", WRITE}, {"writeln", WRITELN}
 };
 #define NUM_KEYWORDS 39
 
@@ -90,49 +45,42 @@ void to_upper(char* dest, const char* src) {
 
 %%
 
-","         { token("','"); }
-":"         { token("':'"); }
-"."         { token("'.'"); }
-";"         { token("';'"); }
-"("         { token("'('"); }
-")"         { token("')'"); }
-"["         { token("'['"); }
-"]"         { token("']'"); }
-"{"         { token("'{'"); }
-"}"         { token("'}'"); }
+","         { token(','); }
+":"         { token(':'); }
+"."         { token('.'); }
+";"         { token(';'); }
+"("         { token('('); }
+")"         { token(')'); }
+"["         { token('['); }
+"]"         { token(']'); }
+"{"         { token('{'); }
+"}"         { token('}'); }
 
-"+"         { token("'+'"); }
-"-"         { token("'-'"); }
-"*"         { token("'*'"); }
-"/"         { token("'/'"); }
-"<"         { token("'<'"); }
-"<="        { token("'<='"); }
-">="        { token("'>='"); }
-">"         { token("'>'"); }
-"="         { token("'='"); }
-"<>"        { token("'<>'"); }
-":="        { token("':='"); }
+"+"         { token('+'); }
+"-"         { token('-'); }
+"*"         { token('*'); }
+"/"         { token('/'); }
+"<"         { token('<'); }
+"<="        { token(LE); }
+">="        { token(GE); }
+">"         { token('>'); }
+"="         { token('='); }
+"<>"        { token(NE); }
+":="        { token(ASSIGN); }
 
-[0-9]+      { tokenInteger("integer", atoi(yytext)); }
+[0-9]+      { tokenInteger(INT_LIT, atoi(yytext)); }
 
-[+-]?[0-9]+\.[0-9]+([eE][+-]?[0-9]+)? { tokenString("real", yytext); }
+[+-]?[0-9]+\.[0-9]+([eE][+-]?[0-9]+)? { tokenReal(REAL_LIT, atof(yytext)); }
 
 [a-zA-Z][a-zA-Z0-9]* {
-    int is_kw = 0;
+    // Case-insensitive keyword check
     for (int i = 0; i < NUM_KEYWORDS; i++) {
-        if (strcasecmp(yytext, keywords[i]) == 0) {
-            char upper_kw[MAX_LINE_LENG];
-            to_upper(upper_kw, yytext);
+        if (strcasecmp(yytext, keywords[i].name) == 0) {
             LIST;
-            printf("<%s>\n", upper_kw);
-            is_kw = 1;
-            break;
+            return keywords[i].token;
         }
     }
-    if (!is_kw) {
-        tokenString("id", yytext);
-        insert(yytext);
-    }
+    tokenString(ID, yytext);
 }
 
 \"([^\"\n]|\"\")*\" {
@@ -149,7 +97,8 @@ void to_upper(char* dest, const char* src) {
         }
     }
     parsed[j] = '\0';
-    printf("<%s:%s>\n", "string", parsed);
+    yylval.s_val = strdup(parsed);
+    return STR_LIT;
 }
 
 "//"        { LIST; BEGIN(CPP_COMMENT); }
@@ -197,11 +146,4 @@ void to_upper(char* dest, const char* src) {
 
 int yywrap() {
     return 1;
-}
-
-int main(int argc, char **argv) {
-    create();
-    yylex();
-    dump();
-    return 0;
 }
