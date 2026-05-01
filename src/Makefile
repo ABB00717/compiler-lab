@@ -1,14 +1,22 @@
-FILE = main.l
-NAME = $(basename $(FILE))
+CC = gcc
+LEX = lex
+YACC = yacc
+YFLAGS = -d
+LIBS = -lfl
 
-run: $(NAME)
-	./$(NAME)
+all: parser
 
-$(NAME): lex.yy.c
-	cc -o $(NAME) -O lex.yy.c -ll
+parser: y.tab.c symtab.o
+	$(CC) -o parser y.tab.c symtab.o $(LIBS)
 
-lex.yy.c: $(FILE)
-	lex $(FILE)
+symtab.o: symtab.c symtab.h
+	$(CC) -c symtab.c
+
+y.tab.c y.tab.h: parser.y lex.yy.c
+	$(YACC) $(YFLAGS) parser.y
+
+lex.yy.c: main.l
+	$(LEX) main.l
 
 clean:
-	rm -f lex.yy.c $(NAME)
+	rm -f parser lex.yy.c y.tab.c y.tab.h symtab.o
