@@ -7,7 +7,6 @@
 
 #define MAX_LINE_LENG 256
 
-/* Revised macros for Project 2 to return tokens to Yacc */
 #define LIST     strcat(buf, yytext)
 #define token(t) { LIST; return t; }
 #define tokenInteger(t, i) { LIST; yylval.i_val = i; return t; }
@@ -17,7 +16,6 @@
 int linenum = 1;
 char buf[MAX_LINE_LENG];
 
-/* Keywords table for case-insensitive lookup */
 typedef struct {
     char *name;
     int token;
@@ -30,14 +28,6 @@ Keyword keywords[] = {
     {"while", WHILE}, {"write", WRITE}, {"writeln", WRITELN}, {"read", READ}
 };
 #define NUM_KEYWORDS 40
-
-void to_upper(char* dest, const char* src) {
-    while(*src) {
-        *dest = (*src >= 'a' && *src <= 'z') ? (*src - 'a' + 'A') : *src;
-        dest++; src++;
-    }
-    *dest = '\0';
-}
 %}
 
 %x C_COMMENT
@@ -70,14 +60,15 @@ void to_upper(char* dest, const char* src) {
 
 [+-]?[0-9]+\.[0-9]+([eE][+-]?[0-9]+)? { tokenReal(REAL_LIT, atof(yytext)); }
 
-[a-zA-Z][a-zA-Z0-9_]* {
-    // Case-insensitive keyword check
+[a-zA-Z][a-zA-Z0-9]* {
+    // Keywords are case-insensitive
     for (int i = 0; i < NUM_KEYWORDS; i++) {
         if (strcasecmp(yytext, keywords[i].name) == 0) {
             LIST;
             return keywords[i].token;
         }
     }
+    // Identifiers (no underscores)
     tokenString(ID, yytext);
 }
 
@@ -86,7 +77,6 @@ void to_upper(char* dest, const char* src) {
     char parsed[MAX_LINE_LENG];
     int j = 0;
     for (int i = 1; i < yyleng - 1; i++) {
-        // Translate "" into "
         if (yytext[i] == '"' && yytext[i+1] == '"') {
             parsed[j++] = '"';
             i++;
@@ -129,7 +119,7 @@ void to_upper(char* dest, const char* src) {
 
 .       {
     LIST;
-    printf("%d:%s\n", linenum+1, buf);
+    printf("%d:%s\n", linenum, buf);
     printf("bad character:'%s'\n", yytext);
     exit(-1);
 }

@@ -9,16 +9,16 @@ extern char buf[];
 extern int yylex();
 void yyerror(const char *s);
 
-/* Temporary storage for block identifiers to check consistency */
-char *block_stack[100];
-int block_top = -1;
+/* Stack to track names for end-consistency check */
+char *name_stack[100];
+int name_top = -1;
 
-void push_block_id(const char *id) {
-    block_stack[++block_top] = strdup(id);
+void push_name(const char *name) {
+    name_stack[++name_top] = strdup(name);
 }
 
-char* pop_block_id() {
-    return block_stack[block_top--];
+char* pop_name() {
+    return name_stack[name_top--];
 }
 %}
 
@@ -28,7 +28,6 @@ char* pop_block_id() {
     char *s_val;
 }
 
-/* Token Definitions */
 %token <s_val> ID
 %token <i_val> INT_LIT
 %token <r_val> REAL_LIT
@@ -38,7 +37,7 @@ char* pop_block_id() {
 %token ARRAY BOOLEAN BEGIN_ CASE CONST CONTINUE DO DOWNTO ELSE END EXIT FALSE FOR FUNCTION GOTO IF IN INTEGER LOOP OF PROCEDURE PROGRAM REPEAT RETURN REAL STRING THEN TO TRUE TYPE UNTIL VAR WHILE WRITE WRITELN READ
 %token LE GE NE ASSIGN
 
-/* Operator Precedence and Associativity */
+/* Precedence and Associativity */
 %left OR
 %left AND
 %right NOT
@@ -58,20 +57,20 @@ program:
     PROGRAM ID {
         push_scope();
         insert_symbol($2, CLASS_FUNC, TYPE_VOID);
-        push_block_id($2);
-    } optional_semi
+        push_name($2);
+    } ';' 
     declarations
     subprogram_declarations
     compound_statement
-    optional_id {
-        char *start_id = pop_block_id();
-        if ($8 && strcasecmp(start_id, $8) != 0) {
+    ID {
+        char *start_id = pop_name();
+        if (strcasecmp(start_id, $8) != 0) {
             fprintf(stderr, "Semantic Error: Program end ID '%s' does not match start ID '%s'.\n", $8, start_id);
         }
         free(start_id);
         pop_scope();
     }
-    optional_dot
+    '.'
     ;
 
 optional_id:
@@ -106,7 +105,7 @@ const_list:
 
 const_item:
     ID '=' expression ';' {
-        insert_symbol($1, CLASS_CONST, TYPE_VOID); // Simple placeholder for Project 2
+        insert_symbol($1, CLASS_CONST, TYPE_VOID);
     }
     ;
 
@@ -153,9 +152,9 @@ subprogram_decl:
     subprogram_head { push_scope(); }
     declarations
     compound_statement_no_pop
-    optional_id {
-        char *start_id = pop_block_id();
-        if ($5 && strcasecmp(start_id, $5) != 0) {
+    ID {
+        char *start_id = pop_name();
+        if (strcasecmp(start_id, $5) != 0) {
             fprintf(stderr, "Semantic Error: Subprogram end ID '%s' does not match start ID '%s'.\n", $5, start_id);
         }
         free(start_id);
@@ -164,8 +163,8 @@ subprogram_decl:
     ;
 
 subprogram_head:
-    FUNCTION ID { push_block_id($2); } formal_args ':' type optional_semi { insert_symbol($2, CLASS_FUNC, TYPE_VOID); }
-    | PROCEDURE ID { push_block_id($2); } formal_args optional_semi { insert_symbol($2, CLASS_PROC, TYPE_VOID); }
+    FUNCTION ID { push_name($2); } formal_args ':' type ';' { insert_symbol($2, CLASS_FUNC, TYPE_VOID); }
+    | PROCEDURE ID { push_name($2); } formal_args ';' { insert_symbol($2, CLASS_PROC, TYPE_VOID); }
     ;
 
 formal_args:
@@ -176,8 +175,6 @@ formal_args:
 parameter_list:
     parameter_item
     | parameter_list ',' parameter_item
-    | parameter_list ';' parameter_item
-    | /* empty */
     ;
 
 parameter_item:
@@ -189,7 +186,7 @@ identifier_list_param:
     | identifier_list_param ',' ID { insert_symbol($3, CLASS_PARAM, TYPE_VOID); }
     ;
 
-/* 4. Statements */
+/* 4. Statements (Separator Model) */
 compound_statement:
     BEGIN_ { push_scope(); }
     statement_list
@@ -211,7 +208,7 @@ statement_list:
 statement:
     simple_stmt
     | struct_stmt
-    | /* empty statement */
+    | /* empty */
     ;
 
 simple_stmt:
