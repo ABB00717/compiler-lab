@@ -35,7 +35,7 @@ char* pop_block_id() {
 %token <s_val> STR_LIT
 
 %token AND MOD NOT OR
-%token ARRAY BOOLEAN BEGIN_ CASE CONST CONTINUE DO DOWNTO ELSE END EXIT FALSE FOR FUNCTION GOTO IF IN INTEGER LOOP OF PROCEDURE PROGRAM REPEAT RETURN REAL STRING THEN TO TRUE TYPE UNTIL VAR WHILE WRITE WRITELN
+%token ARRAY BOOLEAN BEGIN_ CASE CONST CONTINUE DO DOWNTO ELSE END EXIT FALSE FOR FUNCTION GOTO IF IN INTEGER LOOP OF PROCEDURE PROGRAM REPEAT RETURN REAL STRING THEN TO TRUE TYPE UNTIL VAR WHILE WRITE WRITELN READ
 %token LE GE NE ASSIGN
 
 /* Operator Precedence and Associativity */
@@ -61,8 +61,8 @@ program:
     compound_statement
     ID {
         char *start_id = pop_block_id();
-        if (strcasecmp(start_id, $9) != 0) {
-            fprintf(stderr, "Semantic Error: Program end ID '%s' does not match start ID '%s'.\n", $9, start_id);
+        if (strcasecmp(start_id, $8) != 0) {
+            fprintf(stderr, "Semantic Error: Program end ID '%s' does not match start ID '%s'.\n", $8, start_id);
         }
         free(start_id);
         pop_scope();
@@ -205,8 +205,8 @@ proc_invocation:
     ;
 
 read_stmt:
-    /* READ is not a token in main.l yet, but let's assume it might be needed or handled as ID */
-    ID '(' identifier_list_read ')' 
+    READ '(' identifier_list_read ')' 
+    | READ ID
     ;
 
 identifier_list_read:

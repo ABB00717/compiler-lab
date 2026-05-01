@@ -27,7 +27,7 @@ Keyword keywords[] = {
     {"and", AND}, {"mod", MOD}, {"not", NOT}, {"or", OR},
     {"array", ARRAY}, {"boolean", BOOLEAN}, {"begin", BEGIN_}, {"case", CASE}, {"const", CONST}, {"continue", CONTINUE}, {"do", DO}, {"downto", DOWNTO}, {"else", ELSE}, {"end", END}, {"exit", EXIT}, {"false", FALSE}, {"for", FOR}, {"function", FUNCTION}, {"goto", GOTO}, {"if", IF},
     {"in", IN}, {"integer", INTEGER}, {"loop", LOOP}, {"of", OF}, {"procedure", PROCEDURE}, {"program", PROGRAM}, {"repeat", REPEAT}, {"return", RETURN}, {"real", REAL}, {"string", STRING}, {"then", THEN}, {"to", TO}, {"true", TRUE}, {"type", TYPE}, {"until", UNTIL}, {"var", VAR},
-    {"while", WHILE}, {"write", WRITE}, {"writeln", WRITELN}
+    {"while", WHILE}, {"write", WRITE}, {"writeln", WRITELN}, {"read", READ}
 };
 #define NUM_KEYWORDS 39
 
