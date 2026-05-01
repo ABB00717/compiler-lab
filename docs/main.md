@@ -13,9 +13,8 @@
 幾個規則：
 
 - 使用 BNF 範式
-- 使用 Top-down 中的 Recursive-Descent Parsing
-- 在原始碼中的某個區塊，必須明確列出所有的 BNF（或是 EBNF），並且在每個函式明確說明你對照的是哪個 BNF
-- 若消除了左遞迴，請在對應區塊明確說明你如何消除的
+- 使用 Bottom-up 中的 LALR(1) Parsing (搭配 Yacc)
+- 在原始碼中的某個區塊，必須明確列出所有的 BNF（或是 EBNF），並且在每個規則明確說明你對照的是哪個 BNF
 - 若剖析器同時可以選擇 Shift 或是 Reduce，則應當詳細的講出處裡的規則
 
 ## Yacc 運作原理
@@ -99,3 +98,91 @@ Yacc 檔案有三個部份：
 | **Type**          | 資料型別（Integer, Real 等）         | 進行型別匹配檢查                 |
 | **Scope Level**   | 巢狀深度編號                         | 管理範疇層次                     |
 | **Value/Address** | 對於常數儲存其值，變數儲存記憶體位置 | 後續代碼生成階段使用             |
+
+## 符號表介面設計 (Symbol Table Interface Design)
+
+為了實現專案要求的巢狀範疇管理，我們將符號表實作為一個具備「推入/彈出」功能的堆疊結構。每個範疇包含其所擁有的符號串列，並指向其父範疇。
+
+### 資料結構定義
+
+```c
+/* 符號類別 */
+typedef enum {
+    CLASS_VAR,      // 變數
+    CLASS_CONST,    // 常數
+    CLASS_FUNC,     // 函數
+    CLASS_PROC,     // 過程
+    CLASS_PARAM     // 參數
+} SymbolClass;
+
+/* 資料型別 */
+typedef enum {
+    TYPE_INTEGER,
+    TYPE_REAL,
+    TYPE_STRING,
+    TYPE_BOOLEAN,
+    TYPE_VOID
+} SymbolType;
+
+/* 符號節點 */
+typedef struct Symbol {
+    char *name;             // 識別碼名稱
+    SymbolClass class;      // 類別
+    SymbolType type;        // 型別
+    int scope_level;        // 巢狀層級
+    struct Symbol *next;    // 鏈結下一個符號
+} Symbol;
+
+/* 範疇節點 (Scope Stack Node) */
+typedef struct Scope {
+    Symbol *symbols;        // 此範疇內的符號串列
+    struct Scope *parent;   // 指向父範疇
+    int level;              // 層級編號
+} Scope;
+```
+
+### 操作介面宣告
+
+- `void push_scope()`: 當解析器進入 `program`、`function`、`procedure` 或 `begin...end` 區塊時呼叫。
+- `void pop_scope()`: 當解析器歸約到對應的 `end` 時呼叫。
+- `Symbol* insert_symbol(const char *name, SymbolClass cl, SymbolType ty)`: 在當前範疇插入符號。若名稱已存在於「當前範疇」，則應報錯（重複定義）。
+- `Symbol* lookup_symbol(const char *name)`: 採取由內向外的搜尋策略，遍歷所有可見範疇。
+
+## Delphi 語言之正式 BNF 語法定義
+
+以下為設計階段擬定之 BNF 語法，後續將直接轉換為 Yacc 語法規則。
+
+### 1. 程式與宣告部分
+
+```bnf
+<program> ::= PROGRAM ID ';' <declarations> <subprogram_declarations> <compound_statement> ID '.'
+
+<declarations> ::= <const_decls> <var_decls>
+
+<const_decls> ::= CONST <const_list> | <empty>
+<const_item> ::= ID '=' <expression> ';'
+
+<var_decls> ::= VAR <var_list> | <empty>
+<var_item> ::= <id_list> ':' <type> ';'
+             | <id_list> ':' <type> '=' <expression> ';'
+```
+
+### 2. 子程式宣告部分
+
+```bnf
+<subprogram_decl> ::= <subprogram_head> <declarations> <compound_statement> ID ';'
+<subprogram_head> ::= FUNCTION ID <formal_args> ':' <type> ';'
+                    | PROCEDURE ID <formal_args> ';'
+```
+
+### 3. 控制流與敘述句部分
+
+```bnf
+<statement> ::= <simple_stmt> | <struct_stmt>
+<struct_stmt> ::= <compound_statement> | <if_stmt> | <while_stmt> | <for_stmt> | <repeat_stmt>
+
+<if_stmt> ::= IF <expression> THEN <statement> | IF <expression> THEN <statement> ELSE <statement>
+<while_stmt> ::= WHILE <expression> DO <statement>
+<for_stmt> ::= FOR ID ':=' <expression> TO <expression> DO <statement>
+<repeat_stmt> ::= REPEAT <statement_list> UNTIL <expression> ';'
+```
