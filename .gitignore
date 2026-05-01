@@ -1,2 +1,3 @@
-lex.yy.c
-main
+src/lex.yy.c
+src/main
+*.o
