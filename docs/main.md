@@ -14,7 +14,7 @@
 
 - 使用 BNF 範式
 - 使用 Top-down 中的 Recursive-Descent Parsing
-- 必須先在某個區塊明確列出所有的 BNF（或是 EBNF），並且在每個函式明確說明你對照的是哪個 BNF
+- 在原始碼中的某個區塊，必須明確列出所有的 BNF（或是 EBNF），並且在每個函式明確說明你對照的是哪個 BNF
 - 若消除了左遞迴，請在對應區塊明確說明你如何消除的
 - 若剖析器同時可以選擇 Shift 或是 Reduce，則應當詳細的講出處裡的規則
 
@@ -31,27 +31,60 @@ Yacc 檔案有三個部份：
 2. 規則：定義上下文無關文法及其對應的語意動作
 3. 程式：輔助程式
 
-## Delphi 語言之語法
+## Delphi 語言之詳細語法設計
 
-- 基本資料型別
-  - 字串（string）
-  - 整數（integer）
-  - 布林（boolean）
-  - 實數（real）
-- 變數宣告：`var identifier_list: type <= constant_exp>;`
-- 陣列宣告：`identifier: array [num, num] of type;`
-- Function & Procedure：Procedure 沒有回傳值，Function 有
+根據 `proj2.pdf` 的規範，剖析器必須能夠精確識別以下語法結構：
 
-| **優先等級** | **運算子類別** | **具體標記**                    | **結合律** |
-| ------------ | -------------- | ------------------------------- | ---------- |
-| **1 (最高)** | 單元運算       | `-` (負號), `not`               | 右結合     |
-| **2**        | 乘除類         | `*`, `/`, `mod`                 | 左結合     |
-| **3**        | 加減類         | `+`, `-`                        | 左結合     |
-| **4**        | 關係運算       | `<`, `<=`, `=`, `>=`, `>`, `<>` | 不結合     |
-| **5**        | 邏輯與         | `and`                           | 左結合     |
-| **6 (最低)** | 邏輯或         | `or`                            | 左結合     |
+### 程式與子程式結構
 
-- 須透過 `%left`, `%right` 及 `%nonassoc` 宣告來處理這些規則
+- 程式 (Program)：
+  - 格式：`program <identifier>; <decls> <subprograms> begin <stmts> end <identifier>.`
+  - 關鍵點：結尾必須重複程式名稱識別碼，且以 `.` 號結束。
+- 子程式 (Functions & Procedures)：
+  - Function：`function <id>(<formal_args>): <type>; <decls> begin <stmts> end <id>;`
+  - Procedure：`procedure <id>(<formal_args>); <decls> begin <stmts> end <id>;`
+  - 關鍵點：結尾必須重複子程式名稱，且以 `;` 號結束。子程式內部不可再巢狀定義其他子程式。
+
+### 宣告規則 (Declarations)
+
+- 常數 (Constants)：`const <id> = <expression>;`（支援多個常數定義）。
+- 變數 (Variables)：`var <identifier_list>: <type> [= <expression>];`（支援宣告時初始化）。
+- 陣列 (Arrays)：`<id>: array [<lower>, <upper>] of <type>;`。其中 `<lower>` 與 `<upper>` 為整數。
+
+### 敘述句與控制流 (Statements & Control Flow)
+
+- 簡單敘述 (Simple Statements)：包含賦值（`:=`）、程序呼叫、`read`、`write`、`writeln` 與 `return`。
+- 結構化敘述 (Structured Statements)：
+  - Conditional：`if (<boolean_expr>) then <stmt> [else <stmt>]`。
+  - While Loop：`while (<boolean_expr>) do <stmt>`。
+  - For Loop：`for <counter> := <init_exp> to <final_exp> do <stmt>`。
+  - Repeat Loop：`repeat <stmts> until <boolean_expr>;`。
+
+## 語意檢查 (Semantic Analysis) 準則
+
+剖析器在歸約時應執行以下簡單的語意檢查：
+
+- 名稱一致性 (Name Consistency)：
+  - 檢查 `end` 之後的識別碼是否與 `program`、`function` 或 `procedure` 起始定義的識別碼完全一致（Case-insensitive）。
+- 型別匹配 (Type Matching)：
+  - 賦值運算（Assignment）的左側與右側表達式型別必須一致。
+  - 函式呼叫時，實參與形參的數量及型別必須一致。
+- 常數保護 (Constant Protection)：
+  - 已定義為 `const` 的識別碼不可作為賦值運算的左值。
+- 迴圈計數器保護 (Loop Counter Protection)：
+  - 在 `for` 迴圈內，計數器變數（Counter）不可被重新賦值或修改。
+- 範疇管理 (Scope Rules)：
+  - 變數尋找必須由當前範疇向外遞迴尋找（Local -> Global）。
+
+## 符號表設計細節
+
+符號表中的 **Class** 與 **Type** 屬性應採用以下枚舉定義：
+
+| **屬性分類**    | **合法值 (Enumeration)**                                     |
+| --------------- | ------------------------------------------------------------ |
+| **Class**       | `variable`, `constant`, `function`, `procedure`, `parameter` |
+| **Type**        | `integer`, `real`, `string`, `boolean`, `void`               |
+| **Scope Level** | `0` (Global), `1` (Subprogram), `2+` (Nested Blocks)         |
 
 ## 符號表和 Scope 管理
 
