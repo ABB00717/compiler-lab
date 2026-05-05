@@ -20,6 +20,12 @@ void push_name(const char *name) {
 char* pop_name() {
     return name_stack[name_top--];
 }
+
+void check_id(const char *name) {
+    if (lookup_symbol(name) == NULL) {
+        fprintf(stderr, "Semantic Error: Undeclared identifier '%s' at line %d.\n", name, linenum);
+    }
+}
 %}
 
 %union {
@@ -220,23 +226,23 @@ simple_stmt:
     ;
 
 assignment_stmt:
-    ID ASSIGN expression
-    | ID '[' expression ']' ASSIGN expression
+    ID ASSIGN expression { check_id($1); }
+    | ID '[' expression ']' ASSIGN expression { check_id($1); }
     ;
 
 proc_invocation:
-    ID '(' expression_list ')'
-    | ID
+    ID '(' expression_list ')' { check_id($1); }
+    | ID { check_id($1); }
     ;
 
 read_stmt:
     READ '(' identifier_list_read ')' 
-    | READ ID
+    | READ ID { check_id($2); }
     ;
 
 identifier_list_read:
-    ID
-    | identifier_list_read ',' ID
+    ID { check_id($1); }
+    | identifier_list_read ',' ID { check_id($3); }
     ;
 
 write_stmt:
@@ -269,7 +275,7 @@ while_stmt:
     ;
 
 for_stmt:
-    FOR ID ASSIGN expression TO expression DO statement
+    FOR ID ASSIGN expression TO expression DO statement { check_id($2); }
     ;
 
 repeat_stmt:
@@ -282,16 +288,15 @@ expression_list:
     | expression_list ',' expression
     | /* empty */
     ;
-
 expression:
     INT_LIT
     | REAL_LIT
     | STR_LIT
     | TRUE
     | FALSE
-    | ID
-    | ID '[' expression ']'
-    | ID '(' expression_list ')'
+    | ID { check_id($1); }
+    | ID '[' expression ']' { check_id($1); }
+    | ID '(' expression_list ')' { check_id($1); }
     | '(' expression ')'
     | '-' expression %prec UMINUS
     | NOT expression
