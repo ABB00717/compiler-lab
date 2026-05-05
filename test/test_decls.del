@@ -1,14 +1,12 @@
 program TestDecls;
-const
-  max = 100;
-  pi = 3.14159;
-  msg = "Hello World";
-  flag = true;
-var
-  i, j : integer = 0;
-  f : real;
-  s : string;
-  b : boolean = false;
-  arr : array [1, 10] of integer;
+    const max = 100;
+    const pi = 3.14159;
+    const msg = "Hello World";
+    const flag = true;
+    var i, j : integer = 0;
+    var f : real;
+    var s : string;
+    var b : boolean = false;
+    var arr : array [1, 10] of integer;
 begin
 end TestDecls.

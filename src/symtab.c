@@ -39,6 +39,7 @@ Symbol* insert_symbol(const char *name, SymbolClass cl, SymbolType ty) {
     new_sym->class = cl;
     new_sym->type = ty;
     new_sym->scope_level = current_level;
+    new_sym->params = NULL;
     new_sym->next = current_scope->symbols;
     current_scope->symbols = new_sym;
     

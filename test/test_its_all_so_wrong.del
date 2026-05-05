@@ -1,0 +1,18 @@
+program wtf;
+
+    var res : integer;
+
+function add(x : integer, y : integer) : integer;
+begin
+    return x + y + z;
+end add;
+
+procedure PrintVal(num : integer);
+begin
+    write num;
+end PrintVal;
+
+begin
+    res := add(10, 20);
+    PrintVal(res);
+end wtf.

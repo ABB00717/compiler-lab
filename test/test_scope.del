@@ -1,12 +1,10 @@
 program TestScope;
-var
-  a : integer;
+    var a : integer;
 procedure sub;
-var
-  a : integer;
+    var a : integer;
 begin
-  a := 10;
+    a := 10;
 end sub;
 begin
-  a := 5;
+    a := 5;
 end TestScope.

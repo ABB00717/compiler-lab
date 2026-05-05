@@ -24,12 +24,19 @@ typedef enum {
     TYPE_VOID
 } SymbolType;
 
+/* Parameter Type List */
+typedef struct TypeList {
+    SymbolType type;
+    struct TypeList *next;
+} TypeList;
+
 /* Symbol Structure */
 typedef struct Symbol {
     char *name;
     SymbolClass class;
     SymbolType type;
     int scope_level;
+    TypeList *params;
     struct Symbol *next;
 } Symbol;
 

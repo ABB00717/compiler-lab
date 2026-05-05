@@ -3,6 +3,6 @@ program HelloWorld;
 
 (* Mail Statements *)
 begin
-  // Print text to the console
-  write ("Hello World");
+   // Print text to the console
+   write ("Hello World");
 end HelloWorld.

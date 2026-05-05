@@ -1,6 +1,5 @@
 program TestError;
-var
-  a, b : integer;
+    var a, b : integer;
 begin
-  b := 10;
+    b := "string";
 end TestError.

@@ -26,12 +26,64 @@ void check_id(const char *name) {
         fprintf(stderr, "Semantic Error: Undeclared identifier '%s' at line %d.\n", name, linenum);
     }
 }
+
+/* Buffer for multi-identifier declarations */
+char *id_buffer[100];
+int id_count = 0;
+
+void add_to_buffer(const char *name) {
+    id_buffer[id_count++] = strdup(name);
+}
+
+void clear_buffer() {
+    for (int i = 0; i < id_count; i++) {
+        free(id_buffer[i]);
+    }
+    id_count = 0;
+}
+
+/* Buffer for parameter types */
+SymbolType param_buffer[100];
+int param_count = 0;
+
+void add_param_type(SymbolType ty) {
+    param_buffer[param_count++] = ty;
+}
+
+TypeList* create_type_node(SymbolType ty, TypeList *next) {
+    TypeList *node = (TypeList *)malloc(sizeof(TypeList));
+    node->type = ty;
+    node->next = next;
+    return node;
+}
+
+void check_params(const char *name, TypeList *actual) {
+    Symbol *s = lookup_symbol(name);
+    if (!s || (s->class != CLASS_FUNC && s->class != CLASS_PROC)) return;
+    TypeList *formal = s->params;
+    int pos = 1;
+    while (formal && actual) {
+        if (formal->type != actual->type && !(formal->type == TYPE_REAL && actual->type == TYPE_INTEGER)) {
+            fprintf(stderr, "Semantic Error: Parameter %d type mismatch for '%s' at line %d.\n", pos, name, linenum);
+        }
+        formal = formal->next;
+        actual = actual->next;
+        pos++;
+    }
+    if (formal || actual) {
+        fprintf(stderr, "Semantic Error: Parameter count mismatch for '%s' at line %d.\n", name, linenum);
+    }
+}
+
+Symbol *last_func = NULL;
 %}
 
 %union {
     int i_val;
     double r_val;
     char *s_val;
+    SymbolType type;
+    TypeList *params;
 }
 
 %token <s_val> ID
@@ -55,7 +107,8 @@ void check_id(const char *name) {
 %nonassoc ELSE
 
 %type <s_val> optional_id
-
+%type <type> type expression
+%type <params> expression_list
 %%
 
 /* 1. Program Structure */
@@ -100,47 +153,38 @@ declarations:
     ;
 
 const_decls:
-    CONST const_list
-    | /* empty */
-    ;
-
-const_list:
-    const_item
-    | const_list const_item
-    ;
-
-const_item:
-    ID '=' expression ';' {
-        insert_symbol($1, CLASS_CONST, TYPE_VOID);
+    const_decls CONST ID '=' expression ';' {
+        insert_symbol($3, CLASS_CONST, $5);
     }
+    | /* empty */
     ;
 
 var_decls:
-    VAR var_list
+    var_decls VAR identifier_list ':' type optional_var_init ';' {
+        for (int i = 0; i < id_count; i++) {
+            insert_symbol(id_buffer[i], CLASS_VAR, $5);
+        }
+        clear_buffer();
+    }
     | /* empty */
     ;
 
-var_list:
-    var_item
-    | var_list var_item
-    ;
-
-var_item:
-    identifier_list ':' type ';'
-    | identifier_list ':' type '=' expression ';'
+optional_var_init:
+    '=' expression
+    | /* empty */
     ;
 
 identifier_list:
-    ID { insert_symbol($1, CLASS_VAR, TYPE_VOID); }
-    | identifier_list ',' ID { insert_symbol($3, CLASS_VAR, TYPE_VOID); }
+    ID { add_to_buffer($1); }
+    | identifier_list ',' ID { add_to_buffer($3); }
     ;
 
 type:
-    INTEGER
-    | REAL
-    | STRING
-    | BOOLEAN
-    | ARRAY '[' INT_LIT ',' INT_LIT ']' OF type
+    INTEGER { $$ = TYPE_INTEGER; }
+    | REAL { $$ = TYPE_REAL; }
+    | STRING { $$ = TYPE_STRING; }
+    | BOOLEAN { $$ = TYPE_BOOLEAN; }
+    | ARRAY '[' INT_LIT ',' INT_LIT ']' OF type { $$ = $8; /* Simplification for now */ }
     ;
 
 /* 3. Subprograms */
@@ -155,13 +199,13 @@ subprogram_list:
     ;
 
 subprogram_decl:
-    subprogram_head { push_scope(); }
+    subprogram_head
     declarations
     compound_statement_no_pop
     ID {
         char *start_id = pop_name();
-        if (strcasecmp(start_id, $5) != 0) {
-            fprintf(stderr, "Semantic Error: Subprogram end ID '%s' does not match start ID '%s'.\n", $5, start_id);
+        if (strcasecmp(start_id, $4) != 0) {
+            fprintf(stderr, "Semantic Error: Subprogram end ID '%s' does not match start ID '%s' at line %d.\n", $4, start_id, linenum);
         }
         free(start_id);
         pop_scope();
@@ -169,8 +213,31 @@ subprogram_decl:
     ;
 
 subprogram_head:
-    FUNCTION ID { push_name($2); } formal_args ':' type ';' { insert_symbol($2, CLASS_FUNC, TYPE_VOID); }
-    | PROCEDURE ID { push_name($2); } formal_args ';' { insert_symbol($2, CLASS_PROC, TYPE_VOID); }
+    FUNCTION ID { 
+        last_func = insert_symbol($2, CLASS_FUNC, TYPE_VOID);
+        push_name($2);
+        push_scope(); 
+    } formal_args ':' type ';' { 
+        if (last_func) {
+            last_func->type = $6;
+            for (int i = param_count - 1; i >= 0; i--) {
+                last_func->params = create_type_node(param_buffer[i], last_func->params);
+            }
+        }
+        param_count = 0;
+    }
+    | PROCEDURE ID { 
+        last_func = insert_symbol($2, CLASS_PROC, TYPE_VOID);
+        push_name($2);
+        push_scope(); 
+    } formal_args ';' { 
+        if (last_func) {
+            for (int i = param_count - 1; i >= 0; i--) {
+                last_func->params = create_type_node(param_buffer[i], last_func->params);
+            }
+        }
+        param_count = 0;
+    }
     ;
 
 formal_args:
@@ -184,12 +251,18 @@ parameter_list:
     ;
 
 parameter_item:
-    identifier_list_param ':' type
+    identifier_list_param ':' type {
+        for (int i = 0; i < id_count; i++) {
+            insert_symbol(id_buffer[i], CLASS_PARAM, $3);
+            add_param_type($3);
+        }
+        clear_buffer();
+    }
     ;
 
 identifier_list_param:
-    ID { insert_symbol($1, CLASS_PARAM, TYPE_VOID); }
-    | identifier_list_param ',' ID { insert_symbol($3, CLASS_PARAM, TYPE_VOID); }
+    ID { add_to_buffer($1); }
+    | identifier_list_param ',' ID { add_to_buffer($3); }
     ;
 
 /* 4. Statements (Separator Model) */
@@ -226,13 +299,37 @@ simple_stmt:
     ;
 
 assignment_stmt:
-    ID ASSIGN expression { check_id($1); }
-    | ID '[' expression ']' ASSIGN expression { check_id($1); }
+    ID ASSIGN expression { 
+        check_id($1); 
+        Symbol *s = lookup_symbol($1);
+        if (s && s->class == CLASS_CONST) {
+            fprintf(stderr, "Semantic Error: Constant '%s' cannot be reassigned at line %d.\n", $1, linenum);
+        }
+        if (s && s->type != $3 && !(s->type == TYPE_REAL && $3 == TYPE_INTEGER)) {
+            fprintf(stderr, "Semantic Error: Type mismatch in assignment to '%s' at line %d.\n", $1, linenum);
+        }
+    }
+    | ID '[' expression ']' ASSIGN expression { 
+        check_id($1); 
+        Symbol *s = lookup_symbol($1);
+        if (s && s->class == CLASS_CONST) {
+            fprintf(stderr, "Semantic Error: Constant '%s' cannot be reassigned at line %d.\n", $1, linenum);
+        }
+        if (s && s->type != $6 && !(s->type == TYPE_REAL && $6 == TYPE_INTEGER)) {
+            fprintf(stderr, "Semantic Error: Type mismatch in array assignment to '%s' at line %d.\n", $1, linenum);
+        }
+    }
     ;
 
 proc_invocation:
-    ID '(' expression_list ')' { check_id($1); }
-    | ID { check_id($1); }
+    ID '(' expression_list ')' { 
+        check_id($1); 
+        check_params($1, $3);
+    }
+    | ID { 
+        check_id($1); 
+        check_params($1, NULL);
+    }
     ;
 
 read_stmt:
@@ -284,35 +381,57 @@ repeat_stmt:
 
 /* 5. Expressions */
 expression_list:
-    expression
-    | expression_list ',' expression
-    | /* empty */
+    expression { $$ = create_type_node($1, NULL); }
+    | expression_list ',' expression { 
+        TypeList *curr = $1;
+        while (curr->next) curr = curr->next;
+        curr->next = create_type_node($3, NULL);
+        $$ = $1;
+    }
+    | /* empty */ { $$ = NULL; }
     ;
+
 expression:
-    INT_LIT
-    | REAL_LIT
-    | STR_LIT
-    | TRUE
-    | FALSE
-    | ID { check_id($1); }
-    | ID '[' expression ']' { check_id($1); }
-    | ID '(' expression_list ')' { check_id($1); }
-    | '(' expression ')'
-    | '-' expression %prec UMINUS
-    | NOT expression
-    | expression '+' expression
-    | expression '-' expression
-    | expression '*' expression
-    | expression '/' expression
-    | expression MOD expression
-    | expression '<' expression
-    | expression LE expression
-    | expression '=' expression
-    | expression GE expression
-    | expression '>' expression
-    | expression NE expression
-    | expression AND expression
-    | expression OR expression
+    INT_LIT { $$ = TYPE_INTEGER; }
+    | REAL_LIT { $$ = TYPE_REAL; }
+    | STR_LIT { $$ = TYPE_STRING; }
+    | TRUE { $$ = TYPE_BOOLEAN; }
+    | FALSE { $$ = TYPE_BOOLEAN; }
+    | ID { 
+        check_id($1); 
+        Symbol *s = lookup_symbol($1);
+        $$ = (s ? s->type : TYPE_VOID);
+    }
+    | ID '[' expression ']' { 
+        check_id($1); 
+        Symbol *s = lookup_symbol($1);
+        $$ = (s ? s->type : TYPE_VOID); 
+    }
+    | ID '(' expression_list ')' { 
+        check_id($1); 
+        check_params($1, $3);
+        Symbol *s = lookup_symbol($1);
+        if (s && s->class == CLASS_PROC) {
+            fprintf(stderr, "Semantic Error: Procedure '%s' used in expression at line %d.\n", $1, linenum);
+        }
+        $$ = (s ? s->type : TYPE_VOID);
+    }
+    | '(' expression ')' { $$ = $2; }
+    | '-' expression %prec UMINUS { $$ = $2; }
+    | NOT expression { $$ = $2; }
+    | expression '+' expression { $$ = ($1 == TYPE_REAL || $3 == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER); }
+    | expression '-' expression { $$ = ($1 == TYPE_REAL || $3 == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER); }
+    | expression '*' expression { $$ = ($1 == TYPE_REAL || $3 == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER); }
+    | expression '/' expression { $$ = TYPE_REAL; }
+    | expression MOD expression { $$ = TYPE_INTEGER; }
+    | expression '<' expression { $$ = TYPE_BOOLEAN; }
+    | expression LE expression { $$ = TYPE_BOOLEAN; }
+    | expression '=' expression { $$ = TYPE_BOOLEAN; }
+    | expression GE expression { $$ = TYPE_BOOLEAN; }
+    | expression '>' expression { $$ = TYPE_BOOLEAN; }
+    | expression NE expression { $$ = TYPE_BOOLEAN; }
+    | expression AND expression { $$ = TYPE_BOOLEAN; }
+    | expression OR expression { $$ = TYPE_BOOLEAN; }
     ;
 
 %%
