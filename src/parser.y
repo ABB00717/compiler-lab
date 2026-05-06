@@ -106,7 +106,6 @@ Symbol *last_func = NULL;
 %nonassoc IF_WITHOUT_ELSE
 %nonassoc ELSE
 
-%type <s_val> optional_id
 %type <type> type expression
 %type <params> expression_list
 %%
@@ -127,24 +126,8 @@ program:
             fprintf(stderr, "Semantic Error: Program end ID '%s' does not match start ID '%s'.\n", $8, start_id);
         }
         free(start_id);
-        pop_scope();
     }
     '.'
-    ;
-
-optional_id:
-    ID { $$ = $1; }
-    | /* empty */ { $$ = NULL; }
-    ;
-
-optional_semi:
-    ';'
-    | /* empty */
-    ;
-
-optional_dot:
-    '.'
-    | /* empty */
     ;
 
 /* 2. Declarations */
@@ -184,7 +167,7 @@ type:
     | REAL { $$ = TYPE_REAL; }
     | STRING { $$ = TYPE_STRING; }
     | BOOLEAN { $$ = TYPE_BOOLEAN; }
-    | ARRAY '[' INT_LIT ',' INT_LIT ']' OF type { $$ = $8; /* Simplification for now */ }
+    | ARRAY '[' INT_LIT ',' INT_LIT ']' OF type { $$ = $8; }
     ;
 
 /* 3. Subprograms */
@@ -281,7 +264,6 @@ compound_statement_no_pop:
 statement_list:
     statement
     | statement_list ';' statement
-    | /* empty */
     ;
 
 statement:
@@ -454,6 +436,8 @@ int main(int argc, char **argv) {
     }
     
     if (yyparse() == 0) {
+        dump();
+        pop_scope();
         printf("\nParsing successful!\n");
     }
     return 0;

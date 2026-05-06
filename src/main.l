@@ -3,15 +3,16 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <ctype.h>
 #include "y.tab.h"
 
 #define MAX_LINE_LENG 256
 
 #define LIST     strcat(buf, yytext)
-#define token(t) { LIST; return t; }
-#define tokenInteger(t, i) { LIST; yylval.i_val = i; return t; }
-#define tokenReal(t, r) { LIST; yylval.r_val = r; return t; }
-#define tokenString(t, s) { LIST; yylval.s_val = strdup(s); return t; }
+#define token(t) { LIST; printf("<%s>\n", #t); return t; }
+#define tokenInteger(t, i) { LIST; printf("<%s: %d>\n", #t, i); yylval.i_val = i; return INT_LIT; }
+#define tokenReal(t, r) { LIST; printf("<%s: %f>\n", #t, r); yylval.r_val = r; return REAL_LIT; }
+#define tokenString(t, s) { LIST; printf("<%s: %s>\n", #t, s); yylval.s_val = strdup(s); return ID; }
 
 int linenum = 1;
 char buf[MAX_LINE_LENG];
@@ -56,20 +57,26 @@ Keyword keywords[] = {
 "<>"        { token(NE); }
 ":="        { token(ASSIGN); }
 
-[0-9]+      { tokenInteger(INT_LIT, atoi(yytext)); }
+[0-9]+      { tokenInteger(integer, atoi(yytext)); }
 
-[+-]?[0-9]+\.[0-9]+([eE][+-]?[0-9]+)? { tokenReal(REAL_LIT, atof(yytext)); }
+[+-]?[0-9]+\.[0-9]+([eE][+-]?[0-9]+)? { tokenReal(real, atof(yytext)); }
 
 [a-zA-Z][a-zA-Z0-9]* {
     // Keywords are case-insensitive
     for (int i = 0; i < NUM_KEYWORDS; i++) {
         if (strcasecmp(yytext, keywords[i].name) == 0) {
             LIST;
+            char upper[MAX_LINE_LENG];
+            for (int j = 0; keywords[i].name[j]; j++) {
+                upper[j] = toupper(keywords[i].name[j]);
+                upper[j+1] = '\0';
+            }
+            printf("<%s>\n", upper);
             return keywords[i].token;
         }
     }
     // Identifiers (no underscores)
-    tokenString(ID, yytext);
+    tokenString(id, yytext);
 }
 
 \"([^\"\n]|\"\")*\" {
@@ -85,6 +92,7 @@ Keyword keywords[] = {
         }
     }
     parsed[j] = '\0';
+    printf("<string: %s>\n", parsed);
     yylval.s_val = strdup(parsed);
     return STR_LIT;
 }

@@ -57,5 +57,6 @@ void pop_scope();
 Symbol* insert_symbol(const char *name, SymbolClass cl, SymbolType ty);
 Symbol* lookup_symbol(const char *name);
 Symbol* lookup_symbol_local(const char *name);
+void dump();
 
 #endif

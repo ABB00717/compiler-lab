@@ -73,3 +73,13 @@ Symbol *lookup_symbol_local(const char *name) {
     }
     return NULL;
 }
+
+void dump() {
+    if (current_scope == NULL) return;
+    printf("\nSymbol Table:\n");
+    Symbol *curr = current_scope->symbols;
+    while (curr) {
+        printf("%s\n", curr->name);
+        curr = curr->next;
+    }
+}
