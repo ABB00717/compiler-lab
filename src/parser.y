@@ -123,7 +123,7 @@ Symbol *last_func = NULL;
 %type <params> expression_list
 %%
 
-/* 1. Program Structure: Entry point and overall structure of the Delphi- program */
+/* Program Structure: Entry point and overall structure of the Delphi- program */
 program:
     PROGRAM ID {
         push_scope();
@@ -146,7 +146,7 @@ program:
     ;
     ;
 
-/* 2. Declarations */
+/* Declarations */
 declarations:
     declarations const_item
     | declarations var_item
@@ -201,7 +201,7 @@ type:
     }
     ;
 
-/* 3. Subprograms */
+/* Subprograms */
 subprogram_declarations:
     subprogram_list
     | /* empty */
@@ -280,7 +280,7 @@ identifier_list_param:
     | identifier_list_param ',' ID { add_to_buffer($3); }
     ;
 
-/* 4. Statements (Separator Model) */
+/* Statements (Separator Model) */
 compound_statement:
     BEGIN_ { push_scope(); }
     declarations
@@ -453,7 +453,7 @@ repeat_stmt:
     }
     ;
 
-/* 5. Expressions */
+/* Expressions */
 expression_list:
     expression { $$ = create_type_node($1.type, NULL); }
     | expression_list ',' expression { 
