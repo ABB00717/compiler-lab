@@ -49,6 +49,7 @@ Keyword keywords[] = {
 "-"         { token('-'); }
 "*"         { token('*'); }
 "/"         { token('/'); }
+"%"         { token(MOD); }
 "<"         { token('<'); }
 "<="        { token(LE); }
 ">="        { token(GE); }
@@ -61,7 +62,7 @@ Keyword keywords[] = {
 
 [+-]?[0-9]+\.[0-9]+([eE][+-]?[0-9]+)? { tokenReal(real, atof(yytext)); }
 
-[a-zA-Z][a-zA-Z0-9]* {
+[a-zA-Z][a-zA-Z0-9_]* {
     // Keywords are case-insensitive
     for (int i = 0; i < NUM_KEYWORDS; i++) {
         if (strcasecmp(yytext, keywords[i].name) == 0) {
