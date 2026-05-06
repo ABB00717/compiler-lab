@@ -1,8 +1,8 @@
 (* Hello World Example *)
 program HelloWorld;
 
-(* Mail Statements *)
+// Main Statements
 begin
-   // Print text to the console
-   write ("Hello World");
+  // Print text to the console
+  write ("Hello World");
 end HelloWorld.
