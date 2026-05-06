@@ -123,7 +123,7 @@ Symbol *last_func = NULL;
 %type <params> expression_list
 %%
 
-/* 1. Program Structure */
+/* 1. Program Structure: Entry point and overall structure of the Delphi- program */
 program:
     PROGRAM ID {
         push_scope();
@@ -139,6 +139,7 @@ program:
             fprintf(stderr, "Semantic Error: Program end ID '%s' does not match start ID '%s'.\n", $8, start_id);
         }
         free(start_id);
+        dump();
         pop_scope();
     }
     '.'
@@ -221,6 +222,7 @@ subprogram_decl:
             fprintf(stderr, "Semantic Error: Subprogram end ID '%s' does not match start ID '%s' at line %d.\n", $4, start_id, linenum);
         }
         free(start_id);
+        dump();
         pop_scope();
     }
     ;
@@ -283,7 +285,7 @@ compound_statement:
     BEGIN_ { push_scope(); }
     declarations
     statement_list
-    END { pop_scope(); }
+    END { dump(); pop_scope(); }
     ;
 
 compound_statement_no_pop:
@@ -310,13 +312,14 @@ opt_semi:
     ;
 
 simple_stmt:
-    assignment_stmt
-    | proc_invocation
-    | read_stmt
-    | write_stmt
-    | return_stmt
+    assignment_stmt     /* Assignment statements (ID := expr) */
+    | proc_invocation   /* Procedure calls */
+    | read_stmt          /* Input statements */
+    | write_stmt         /* Output statements */
+    | return_stmt        /* Function/Procedure return */
     ;
 
+/* Assignment Statement: Handles scalar and array indexing assignments with type checking */
 assignment_stmt:
     ID ASSIGN expression { 
         check_id($1); 
@@ -411,12 +414,13 @@ return_stmt:
     }
     ;
 
+/* Structured Statements: Handles control flow and blocks */
 struct_stmt:
-    compound_statement
-    | if_stmt
-    | while_stmt
-    | for_stmt
-    | repeat_stmt
+    compound_statement  /* begin...end blocks */
+    | if_stmt           /* if-then-else conditionals */
+    | while_stmt        /* while-do loops */
+    | for_stmt          /* for loops */
+    | repeat_stmt       /* repeat-until loops */
     ;
 
 if_stmt:

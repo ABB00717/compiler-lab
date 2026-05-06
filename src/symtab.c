@@ -83,10 +83,22 @@ Symbol *lookup_symbol_local(const char *name) {
 
 void dump() {
     if (current_scope == NULL) return;
-    printf("\nSymbol Table:\n");
+    printf("\n--- Symbol Table (Level %d) ---\n", current_level);
     Symbol *curr = current_scope->symbols;
-    while (curr) {
-        printf("%s\n", curr->name);
-        curr = curr->next;
+    if (curr == NULL) {
+        printf("(empty)\n");
     }
+    while (curr) {
+        printf("%-20s", curr->name);
+        switch (curr->class) {
+            case CLASS_VAR: printf(" [VAR]"); break;
+            case CLASS_CONST: printf(" [CONST]"); break;
+            case CLASS_FUNC: printf(" [FUNC]"); break;
+            case CLASS_PROC: printf(" [PROC]"); break;
+            case CLASS_PARAM: printf(" [PARAM]"); break;
+        }
+        curr = curr->next;
+        if (curr) printf("\n");
+    }
+    printf("\n-------------------------------\n");
 }
