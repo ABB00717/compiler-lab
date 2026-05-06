@@ -46,6 +46,11 @@ void clear_buffer() {
 SymbolType param_buffer[100];
 int param_count = 0;
 
+/* Temporary storage for array bounds */
+int cur_array_start = 0;
+int cur_array_end = 0;
+int is_array_decl = 0;
+
 void add_param_type(SymbolType ty) {
     param_buffer[param_count++] = ty;
 }
@@ -75,6 +80,12 @@ void check_params(const char *name, TypeList *actual) {
     }
 }
 
+typedef struct {
+    SymbolType type;
+    int is_const;
+    SymbolValue val;
+} ExprAttr;
+
 Symbol *last_func = NULL;
 %}
 
@@ -84,6 +95,7 @@ Symbol *last_func = NULL;
     char *s_val;
     SymbolType type;
     TypeList *params;
+    ExprAttr attr;
 }
 
 %token <s_val> ID
@@ -106,7 +118,8 @@ Symbol *last_func = NULL;
 %nonassoc IF_WITHOUT_ELSE
 %nonassoc ELSE
 
-%type <type> type expression
+%type <type> type 
+%type <attr> expression
 %type <params> expression_list
 %%
 
@@ -119,37 +132,49 @@ program:
     } ';' 
     declarations
     subprogram_declarations
-    compound_statement
+    compound_statement_no_pop
     ID {
         char *start_id = pop_name();
-        if (strcasecmp(start_id, $8) != 0) {
+        if (strcmp(start_id, $8) != 0) {
             fprintf(stderr, "Semantic Error: Program end ID '%s' does not match start ID '%s'.\n", $8, start_id);
         }
         free(start_id);
+        pop_scope();
     }
     '.'
+    ;
     ;
 
 /* 2. Declarations */
 declarations:
-    const_decls var_decls
-    ;
-
-const_decls:
-    const_decls CONST ID '=' expression ';' {
-        insert_symbol($3, CLASS_CONST, $5);
-    }
+    declarations const_item
+    | declarations var_item
     | /* empty */
     ;
 
-var_decls:
-    var_decls VAR identifier_list ':' type optional_var_init ';' {
+const_item:
+    CONST ID '=' expression ';' {
+        if (!$4.is_const) {
+            fprintf(stderr, "Semantic Error: Constant expression required for '%s' at line %d.\n", $2, linenum);
+        }
+        Symbol *s = insert_symbol($2, CLASS_CONST, $4.type);
+        if (s) s->val = $4.val;
+    }
+    ;
+
+var_item:
+    VAR identifier_list ':' type optional_var_init ';' {
         for (int i = 0; i < id_count; i++) {
-            insert_symbol(id_buffer[i], CLASS_VAR, $5);
+            Symbol *s = insert_symbol(id_buffer[i], CLASS_VAR, $4);
+            if (s && is_array_decl) {
+                s->array_start = cur_array_start;
+                s->array_end = cur_array_end;
+                s->array_type = $4;
+            }
         }
         clear_buffer();
+        is_array_decl = 0;
     }
-    | /* empty */
     ;
 
 optional_var_init:
@@ -167,7 +192,12 @@ type:
     | REAL { $$ = TYPE_REAL; }
     | STRING { $$ = TYPE_STRING; }
     | BOOLEAN { $$ = TYPE_BOOLEAN; }
-    | ARRAY '[' INT_LIT ',' INT_LIT ']' OF type { $$ = $8; }
+    | ARRAY '[' INT_LIT ',' INT_LIT ']' OF type { 
+        $$ = $8; 
+        is_array_decl = 1;
+        cur_array_start = $3;
+        cur_array_end = $5;
+    }
     ;
 
 /* 3. Subprograms */
@@ -187,7 +217,7 @@ subprogram_decl:
     compound_statement_no_pop
     ID {
         char *start_id = pop_name();
-        if (strcasecmp(start_id, $4) != 0) {
+        if (strcmp(start_id, $4) != 0) {
             fprintf(stderr, "Semantic Error: Subprogram end ID '%s' does not match start ID '%s' at line %d.\n", $4, start_id, linenum);
         }
         free(start_id);
@@ -251,24 +281,31 @@ identifier_list_param:
 /* 4. Statements (Separator Model) */
 compound_statement:
     BEGIN_ { push_scope(); }
+    declarations
     statement_list
     END { pop_scope(); }
     ;
 
 compound_statement_no_pop:
     BEGIN_
+    declarations
     statement_list
     END
     ;
 
 statement_list:
-    statement
-    | statement_list ';' statement
+    statement_list statement
+    | /* empty */
     ;
 
 statement:
-    simple_stmt
-    | struct_stmt
+    simple_stmt opt_semi
+    | struct_stmt opt_semi
+    | ';'
+    ;
+
+opt_semi:
+    ';'
     | /* empty */
     ;
 
@@ -284,21 +321,31 @@ assignment_stmt:
     ID ASSIGN expression { 
         check_id($1); 
         Symbol *s = lookup_symbol($1);
-        if (s && s->class == CLASS_CONST) {
-            fprintf(stderr, "Semantic Error: Constant '%s' cannot be reassigned at line %d.\n", $1, linenum);
-        }
-        if (s && s->type != $3 && !(s->type == TYPE_REAL && $3 == TYPE_INTEGER)) {
-            fprintf(stderr, "Semantic Error: Type mismatch in assignment to '%s' at line %d.\n", $1, linenum);
+        if (s) {
+            if (s->class == CLASS_CONST) {
+                fprintf(stderr, "Semantic Error: Constant '%s' cannot be reassigned at line %d.\n", $1, linenum);
+            }
+            if (s->type != $3.type && !(s->type == TYPE_REAL && $3.type == TYPE_INTEGER)) {
+                fprintf(stderr, "Semantic Error: Type mismatch in assignment to '%s' at line %d.\n", $1, linenum);
+            }
         }
     }
     | ID '[' expression ']' ASSIGN expression { 
         check_id($1); 
-        Symbol *s = lookup_symbol($1);
-        if (s && s->class == CLASS_CONST) {
-            fprintf(stderr, "Semantic Error: Constant '%s' cannot be reassigned at line %d.\n", $1, linenum);
+        if ($3.type != TYPE_INTEGER) {
+            fprintf(stderr, "Semantic Error: Array index must be integer at line %d.\n", linenum);
         }
-        if (s && s->type != $6 && !(s->type == TYPE_REAL && $6 == TYPE_INTEGER)) {
-            fprintf(stderr, "Semantic Error: Type mismatch in array assignment to '%s' at line %d.\n", $1, linenum);
+        Symbol *s = lookup_symbol($1);
+        if (s) {
+            if (s->array_type == TYPE_VOID) {
+                fprintf(stderr, "Semantic Error: '%s' is not an array at line %d.\n", $1, linenum);
+            }
+            if (s->class == CLASS_CONST) {
+                fprintf(stderr, "Semantic Error: Constant '%s' cannot be reassigned at line %d.\n", $1, linenum);
+            }
+            if (s->type != $6.type && !(s->type == TYPE_REAL && $6.type == TYPE_INTEGER)) {
+                fprintf(stderr, "Semantic Error: Type mismatch in array assignment to '%s' at line %d.\n", $1, linenum);
+            }
         }
     }
     ;
@@ -306,16 +353,32 @@ assignment_stmt:
 proc_invocation:
     ID '(' expression_list ')' { 
         check_id($1); 
+        Symbol *s = lookup_symbol($1);
+        if (s) {
+            if (s->class != CLASS_PROC && s->class != CLASS_FUNC) {
+                fprintf(stderr, "Semantic Error: '%s' is not a function/procedure at line %d.\n", $1, linenum);
+            } else if (s->class == CLASS_FUNC) {
+                fprintf(stderr, "Semantic Error: Only procedures can be called as statements, but '%s' is a function at line %d.\n", $1, linenum);
+            }
+        }
         check_params($1, $3);
     }
     | ID { 
         check_id($1); 
+        Symbol *s = lookup_symbol($1);
+        if (s) {
+            if (s->class != CLASS_PROC && s->class != CLASS_FUNC) {
+                fprintf(stderr, "Semantic Error: '%s' is not a function/procedure at line %d.\n", $1, linenum);
+            } else if (s->class == CLASS_FUNC) {
+                fprintf(stderr, "Semantic Error: Only procedures can be called as statements, but '%s' is a function at line %d.\n", $1, linenum);
+            }
+        }
         check_params($1, NULL);
     }
     ;
 
 read_stmt:
-    READ '(' identifier_list_read ')' 
+    READ '(' identifier_list_read ')'
     | READ ID { check_id($2); }
     ;
 
@@ -332,8 +395,20 @@ write_stmt:
     ;
 
 return_stmt:
-    RETURN
-    | RETURN expression
+    RETURN {
+        if (last_func && last_func->type != TYPE_VOID) {
+            fprintf(stderr, "Semantic Error: Function '%s' must return a value at line %d.\n", last_func->name, linenum);
+        }
+    }
+    | RETURN expression {
+        if (last_func) {
+            if (last_func->class == CLASS_PROC) {
+                fprintf(stderr, "Semantic Error: Procedure '%s' cannot return a value at line %d.\n", last_func->name, linenum);
+            } else if (last_func->type != $2.type && !(last_func->type == TYPE_REAL && $2.type == TYPE_INTEGER)) {
+                fprintf(stderr, "Semantic Error: Return type mismatch for function '%s' at line %d.\n", last_func->name, linenum);
+            }
+        }
+    }
     ;
 
 struct_stmt:
@@ -345,75 +420,252 @@ struct_stmt:
     ;
 
 if_stmt:
-    IF expression THEN statement %prec IF_WITHOUT_ELSE
-    | IF expression THEN statement ELSE statement
+    IF expression THEN statement %prec IF_WITHOUT_ELSE {
+        if ($2.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: IF condition must be boolean at line %d.\n", linenum);
+    }
+    | IF expression THEN statement ELSE statement {
+        if ($2.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: IF condition must be boolean at line %d.\n", linenum);
+    }
     ;
 
 while_stmt:
-    WHILE expression DO statement
+    WHILE expression DO statement {
+        if ($2.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: WHILE condition must be boolean at line %d.\n", linenum);
+    }
     ;
 
 for_stmt:
-    FOR ID ASSIGN expression TO expression DO statement { check_id($2); }
+    FOR ID ASSIGN expression TO expression DO statement { 
+        check_id($2); 
+        if ($4.type != TYPE_INTEGER || $6.type != TYPE_INTEGER) {
+            fprintf(stderr, "Semantic Error: FOR loop bounds must be integer at line %d.\n", linenum);
+        }
+    }
     ;
 
 repeat_stmt:
-    REPEAT statement_list UNTIL expression
+    REPEAT statement_list UNTIL expression {
+        if ($4.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: UNTIL condition must be boolean at line %d.\n", linenum);
+    }
     ;
 
 /* 5. Expressions */
 expression_list:
-    expression { $$ = create_type_node($1, NULL); }
+    expression { $$ = create_type_node($1.type, NULL); }
     | expression_list ',' expression { 
         TypeList *curr = $1;
         while (curr->next) curr = curr->next;
-        curr->next = create_type_node($3, NULL);
+        curr->next = create_type_node($3.type, NULL);
         $$ = $1;
     }
     | /* empty */ { $$ = NULL; }
     ;
 
 expression:
-    INT_LIT { $$ = TYPE_INTEGER; }
-    | REAL_LIT { $$ = TYPE_REAL; }
-    | STR_LIT { $$ = TYPE_STRING; }
-    | TRUE { $$ = TYPE_BOOLEAN; }
-    | FALSE { $$ = TYPE_BOOLEAN; }
+    INT_LIT { 
+        $$.type = TYPE_INTEGER; 
+        $$.is_const = 1; 
+        $$.val.i_val = $1; 
+    }
+    | REAL_LIT { 
+        $$.type = TYPE_REAL; 
+        $$.is_const = 1; 
+        $$.val.r_val = $1; 
+    }
+    | STR_LIT { 
+        $$.type = TYPE_STRING; 
+        $$.is_const = 1; 
+        $$.val.s_val = strdup($1); 
+    }
+    | TRUE { 
+        $$.type = TYPE_BOOLEAN; 
+        $$.is_const = 1; 
+        $$.val.b_val = 1; 
+    }
+    | FALSE { 
+        $$.type = TYPE_BOOLEAN; 
+        $$.is_const = 1; 
+        $$.val.b_val = 0; 
+    }
     | ID { 
         check_id($1); 
         Symbol *s = lookup_symbol($1);
-        $$ = (s ? s->type : TYPE_VOID);
+        if (s) {
+            $$.type = s->type;
+            if (s->class == CLASS_CONST) {
+                $$.is_const = 1;
+                $$.val = s->val;
+            } else {
+                $$.is_const = 0;
+            }
+        } else {
+            $$.type = TYPE_VOID;
+            $$.is_const = 0;
+        }
     }
     | ID '[' expression ']' { 
         check_id($1); 
+        if ($3.type != TYPE_INTEGER) {
+            fprintf(stderr, "Semantic Error: Array index must be integer at line %d.\n", linenum);
+        }
         Symbol *s = lookup_symbol($1);
-        $$ = (s ? s->type : TYPE_VOID); 
+        if (s) {
+            if (s->array_type == TYPE_VOID) {
+                fprintf(stderr, "Semantic Error: '%s' is not an array at line %d.\n", $1, linenum);
+            }
+            $$.type = s->type; // This should ideally be the element type
+        } else {
+            $$.type = TYPE_VOID;
+        }
+        $$.is_const = 0;
     }
     | ID '(' expression_list ')' { 
         check_id($1); 
         check_params($1, $3);
         Symbol *s = lookup_symbol($1);
-        if (s && s->class == CLASS_PROC) {
-            fprintf(stderr, "Semantic Error: Procedure '%s' used in expression at line %d.\n", $1, linenum);
+        if (s) {
+            if (s->class != CLASS_PROC && s->class != CLASS_FUNC) {
+                fprintf(stderr, "Semantic Error: '%s' is not a function/procedure at line %d.\n", $1, linenum);
+            } else if (s->class == CLASS_PROC) {
+                fprintf(stderr, "Semantic Error: Procedure '%s' used in expression at line %d.\n", $1, linenum);
+            }
+            $$.type = s->type;
+        } else {
+            $$.type = TYPE_VOID;
         }
-        $$ = (s ? s->type : TYPE_VOID);
+        $$.is_const = 0;
     }
     | '(' expression ')' { $$ = $2; }
-    | '-' expression %prec UMINUS { $$ = $2; }
-    | NOT expression { $$ = $2; }
-    | expression '+' expression { $$ = ($1 == TYPE_REAL || $3 == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER); }
-    | expression '-' expression { $$ = ($1 == TYPE_REAL || $3 == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER); }
-    | expression '*' expression { $$ = ($1 == TYPE_REAL || $3 == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER); }
-    | expression '/' expression { $$ = TYPE_REAL; }
-    | expression MOD expression { $$ = TYPE_INTEGER; }
-    | expression '<' expression { $$ = TYPE_BOOLEAN; }
-    | expression LE expression { $$ = TYPE_BOOLEAN; }
-    | expression '=' expression { $$ = TYPE_BOOLEAN; }
-    | expression GE expression { $$ = TYPE_BOOLEAN; }
-    | expression '>' expression { $$ = TYPE_BOOLEAN; }
-    | expression NE expression { $$ = TYPE_BOOLEAN; }
-    | expression AND expression { $$ = TYPE_BOOLEAN; }
-    | expression OR expression { $$ = TYPE_BOOLEAN; }
+    | '-' expression %prec UMINUS { 
+        $$ = $2; 
+        if ($$.is_const) {
+            if ($$.type == TYPE_INTEGER) $$.val.i_val = -$$.val.i_val;
+            else if ($$.type == TYPE_REAL) $$.val.r_val = -$$.val.r_val;
+        }
+    }
+    | NOT expression { 
+        $$ = $2; 
+        if ($$.is_const && $$.type == TYPE_BOOLEAN) $$.val.b_val = !$$.val.b_val;
+    }
+    | expression '+' expression { 
+        $$.type = ($1.type == TYPE_REAL || $3.type == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER);
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($$.is_const) {
+            if ($$.type == TYPE_INTEGER) $$.val.i_val = $1.val.i_val + $3.val.i_val;
+            else {
+                double v1 = ($1.type == TYPE_INTEGER ? $1.val.i_val : $1.val.r_val);
+                double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
+                $$.val.r_val = v1 + v2;
+            }
+        }
+    }
+    | expression '-' expression { 
+        $$.type = ($1.type == TYPE_REAL || $3.type == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER);
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($$.is_const) {
+            if ($$.type == TYPE_INTEGER) $$.val.i_val = $1.val.i_val - $3.val.i_val;
+            else {
+                double v1 = ($1.type == TYPE_INTEGER ? $1.val.i_val : $1.val.r_val);
+                double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
+                $$.val.r_val = v1 - v2;
+            }
+        }
+    }
+    | expression '*' expression { 
+        $$.type = ($1.type == TYPE_REAL || $3.type == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER);
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($$.is_const) {
+            if ($$.type == TYPE_INTEGER) $$.val.i_val = $1.val.i_val * $3.val.i_val;
+            else {
+                double v1 = ($1.type == TYPE_INTEGER ? $1.val.i_val : $1.val.r_val);
+                double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
+                $$.val.r_val = v1 * v2;
+            }
+        }
+    }
+    | expression '/' expression { 
+        $$.type = TYPE_REAL; 
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($3.is_const) {
+            double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
+            if (v2 == 0) fprintf(stderr, "Semantic Error: Division by zero at line %d.\n", linenum);
+        }
+        if ($$.is_const) {
+            double v1 = ($1.type == TYPE_INTEGER ? $1.val.i_val : $1.val.r_val);
+            double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
+            if (v2 != 0) $$.val.r_val = v1 / v2;
+        }
+    }
+    | expression MOD expression { 
+        $$.type = TYPE_INTEGER; 
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($3.is_const && $3.val.i_val == 0) fprintf(stderr, "Semantic Error: Modulo by zero at line %d.\n", linenum);
+        if ($$.is_const && $3.val.i_val != 0) $$.val.i_val = $1.val.i_val % $3.val.i_val;
+    }
+    | expression '<' expression { 
+        $$.type = TYPE_BOOLEAN; 
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($$.is_const) {
+            double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
+            double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
+            $$.val.b_val = (v1 < v2);
+        }
+    }
+    | expression LE expression { 
+        $$.type = TYPE_BOOLEAN; 
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($$.is_const) {
+            double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
+            double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
+            $$.val.b_val = (v1 <= v2);
+        }
+    }
+    | expression '=' expression { 
+        $$.type = TYPE_BOOLEAN; 
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($$.is_const) {
+            double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
+            double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
+            $$.val.b_val = (v1 == v2);
+        }
+    }
+    | expression GE expression { 
+        $$.type = TYPE_BOOLEAN; 
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($$.is_const) {
+            double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
+            double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
+            $$.val.b_val = (v1 >= v2);
+        }
+    }
+    | expression '>' expression { 
+        $$.type = TYPE_BOOLEAN; 
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($$.is_const) {
+            double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
+            double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
+            $$.val.b_val = (v1 > v2);
+        }
+    }
+    | expression NE expression { 
+        $$.type = TYPE_BOOLEAN; 
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($$.is_const) {
+            double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
+            double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
+            $$.val.b_val = (v1 != v2);
+        }
+    }
+    | expression AND expression { 
+        $$.type = TYPE_BOOLEAN; 
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($$.is_const) $$.val.b_val = ($1.val.b_val && $3.val.b_val);
+    }
+    | expression OR expression { 
+        $$.type = TYPE_BOOLEAN; 
+        $$.is_const = ($1.is_const && $3.is_const);
+        if ($$.is_const) $$.val.b_val = ($1.val.b_val || $3.val.b_val);
+    }
     ;
 
 %%
