@@ -40,6 +40,13 @@ Symbol* insert_symbol(const char *name, SymbolClass cl, SymbolType ty) {
     new_sym->type = ty;
     new_sym->scope_level = current_level;
     new_sym->params = NULL;
+    
+    /* Initialize new fields */
+    new_sym->val.i_val = 0;
+    new_sym->array_start = 0;
+    new_sym->array_end = 0;
+    new_sym->array_type = TYPE_VOID;
+
     new_sym->next = current_scope->symbols;
     current_scope->symbols = new_sym;
     
@@ -51,7 +58,7 @@ Symbol *lookup_symbol(const char *name) {
     while (scope) {
         Symbol *curr = scope->symbols;
         while (curr) {
-            if (strcasecmp(curr->name, name) == 0) {
+            if (strcmp(curr->name, name) == 0) {
                 return curr;
             }
             curr = curr->next;
@@ -66,7 +73,7 @@ Symbol *lookup_symbol_local(const char *name) {
     
     Symbol *curr = current_scope->symbols;
     while (curr) {
-        if (strcasecmp(curr->name, name) == 0) {
+        if (strcmp(curr->name, name) == 0) {
             return curr;
         }
         curr = curr->next;

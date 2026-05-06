@@ -30,6 +30,14 @@ typedef struct TypeList {
     struct TypeList *next;
 } TypeList;
 
+/* Constant Value Union */
+typedef union {
+    int i_val;
+    double r_val;
+    char *s_val;
+    int b_val;
+} SymbolValue;
+
 /* Symbol Structure */
 typedef struct Symbol {
     char *name;
@@ -37,6 +45,15 @@ typedef struct Symbol {
     SymbolType type;
     int scope_level;
     TypeList *params;
+    
+    /* Constant value or Array properties */
+    SymbolValue val;
+
+    /* Array bounds */
+    int array_start;
+    int array_end;
+    SymbolType array_type;
+
     struct Symbol *next;
 } Symbol;
 
