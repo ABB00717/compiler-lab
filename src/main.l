@@ -107,9 +107,7 @@ Keyword keywords[] = {
 }
 <CPP_COMMENT>. { LIST; }
 
-"{"         { LIST; BEGIN(C_COMMENT); }
 "(*"        { LIST; BEGIN(C_COMMENT); }
-<C_COMMENT>"}"  { LIST; BEGIN(INITIAL); }
 <C_COMMENT>"*)" { LIST; BEGIN(INITIAL); }
 <C_COMMENT>\n {
     LIST;
