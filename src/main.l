@@ -9,10 +9,10 @@
 #define MAX_LINE_LENG 256
 
 #define LIST     strcat(buf, yytext)
-#define token(t) { LIST; printf("<%s>\n", #t); return t; }
-#define tokenInteger(t, i) { LIST; printf("<%s: %d>\n", #t, i); yylval.i_val = i; return INT_LIT; }
-#define tokenReal(t, r) { LIST; printf("<%s: %f>\n", #t, r); yylval.r_val = r; return REAL_LIT; }
-#define tokenString(t, s) { LIST; printf("<%s: %s>\n", #t, s); yylval.s_val = strdup(s); return ID; }
+#define token(t) { LIST; return t; }
+#define tokenInteger(t, i) { LIST; yylval.i_val = i; return INT_LIT; }
+#define tokenReal(t, r) { LIST; yylval.r_val = r; return REAL_LIT; }
+#define tokenString(t, s) { LIST; yylval.s_val = strdup(s); return ID; }
 
 int linenum = 1;
 char buf[MAX_LINE_LENG];
@@ -71,11 +71,11 @@ Keyword keywords[] = {
                 upper[j] = toupper(keywords[i].name[j]);
                 upper[j+1] = '\0';
             }
-            printf("<%s>\n", upper);
+            // printf("<%s>\n", upper);
             return keywords[i].token;
         }
     }
-    // Identifiers (no underscores)
+    // Identifiers
     tokenString(id, yytext);
 }
 
@@ -92,7 +92,7 @@ Keyword keywords[] = {
         }
     }
     parsed[j] = '\0';
-    printf("<string: %s>\n", parsed);
+    // printf("<string: %s>\n", parsed);
     yylval.s_val = strdup(parsed);
     return STR_LIT;
 }
