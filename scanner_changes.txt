@@ -1,0 +1,8 @@
+scanner 變動說明：
+
+- 整合 Yacc：引入 y.tab.h，將原本的 printf 改為 return 傳回 token ID，並利用 yylval 傳遞語意值 (int/real/string) 給 parser。
+- 關鍵字處理：支援不分大小寫識別，並新增 read 等 token 映射。
+- 識別碼更新：正則表達式改為 [a-zA-Z][a-zA-Z0-9_]* 以支援底線，同時移除 scanner 內的符號表邏輯 -> 統一交由 parser 管理。
+- 運算子支援：新增 % (MOD)，並將 :=, <=, <>, >= 等複合符號正確映射至 parser 定義的 token。
+- 註解擴充：除了 (* *) 外，新增對 { } 格式的支援。
+- 結構調整：刪除 .l 裡的 main()，改由 parser.y 的 yyparse() 作為程式入口。
