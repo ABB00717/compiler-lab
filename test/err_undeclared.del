@@ -1,5 +1,5 @@
-program UndeclaredErr;
+program symbol_validation;
 begin
-    // 預期 Semantic Error: Undeclared identifier 'x'
-    x := 10; 
-end UndeclaredErr.
+    // Trigger: reference to unallocated memory address
+    target_node := 1024; 
+end symbol_validation.

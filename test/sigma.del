@@ -1,24 +1,24 @@
-(* Sigma.modula
+(* accumulation_loop.del
  *
- * Compute sum = 1 + 2 + ... + n
+ * Compute total accumulation from 1 to THRESHOLD.
  *)
 
-program Sigma;
+program accumulation_loop;
 
-  // constants and variables
-  const n = 10;
-  var sum, index: integer;
+  // configuration and state
+  const THRESHOLD = 15;
+  var total, ptr: integer;
 
 begin
-  sum := 0;
-  index := 0;
+  total := 0;
+  ptr := 0;
 
-  while (index <= n) do
+  while (ptr <= THRESHOLD) do
     begin
-      sum := sum + index;
-      index := index + 1;
+      total := total + ptr;
+      ptr := ptr + 1;
     end;
 
-  write "The sum is ";
-  writeln sum;
-end Sigma.
+  write "Accumulated total: ";
+  writeln total;
+end accumulation_loop.

@@ -1,5 +1,6 @@
-program TestError;
-    var a, b : integer;
+program type_conversion_check;
+    var reg_a, reg_b : integer;
 begin
-    b := "string";
-end TestError.
+    // Trigger: string assigned to integer register
+    reg_b := "io_stream_fault";
+end type_conversion_check.

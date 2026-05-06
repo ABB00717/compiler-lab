@@ -1,21 +1,21 @@
-program TestStmts;
-    var a, b, c : integer;
+program instruction_set_validation;
+    var x, y, z : integer;
 begin
-    a := 10;
-    b := a + 20 * 5;
-    c := -b mod 3;
-    if (a > b) then
-        write a
+    x := 50;
+    y := x + 10 * 4;
+    z := -y mod 5;
+    if (x > y) then
+        write x
     else
-        writeln b;
+        writeln y;
     
-    while (a < 100) do
-        a := a + 1;
+    while (x < 500) do
+        x := x + 1;
       
     repeat
-        b := b - 1;
-    until b = 0;
+        y := y - 1;
+    until y = 0;
     
-    for c := 1 to 10 do
-        write c;
-end TestStmts.
+    for z := 0 to 15 do
+        write z;
+end instruction_set_validation.

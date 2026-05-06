@@ -1,9 +1,9 @@
-program ErrRunTimeConst;
+program dynamic_const_violation;
 
-var baseValue: integer;
-// 預期 Semantic Error: Const expression must be evaluated at compile time.
-const BAD_CONST = baseValue * 2; 
+var runtime_seed: integer;
+// Trigger: constant initialization requires compile-time resolvable expression
+const STATIC_NODE = runtime_seed * 4; 
 
 begin
-    baseValue := 10;
-end ErrRunTimeConst.
+    runtime_seed := 1024;
+end dynamic_const_violation.

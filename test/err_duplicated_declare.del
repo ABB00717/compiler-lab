@@ -1,6 +1,6 @@
-program DoubleDeclErr;
-var a: integer;
-var a: real; // 預期 Semantic Error: Identifier 'a' is already declared.
+program registry_collision;
+var node_alpha: integer;
+var node_alpha: real; // Trigger: redundant symbol allocation
 begin
-    a := 5;
-end DoubleDeclErr.
+    node_alpha := 128;
+end registry_collision.

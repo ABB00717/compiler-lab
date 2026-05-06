@@ -1,7 +1,7 @@
-program TypeMismatchWarn;
-var x: integer;
-var y: string;
+program type_integrity_check;
+var buffer_size: integer;
+var metadata: string;
 begin
-    // 預期 Semantic Warning: Type mismatch in assignment.
-    x := "Hello"; 
-end TypeMismatchWarn.
+    // Trigger: incompatible type assignment to integer register
+    buffer_size := "unsupported_stream"; 
+end type_integrity_check.

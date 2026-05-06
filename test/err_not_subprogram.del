@@ -1,14 +1,14 @@
-program ErrNotSubprogram;
+program invalid_invocation_target;
 
-const FACTOR = 5;
-var fakeFunc: real;
-var ans: real;
+const SCALE_FACTOR = 10;
+var data_node: real;
+var result_cache: real;
 
 begin
-    fakeFunc := 3.14;
-    // 預期 Semantic Error: 'fakeFunc' is not a function/procedure.
-    ans := fakeFunc(10); 
+    data_node := 2.718;
+    // Trigger: scalar variable invoked as subprogram
+    result_cache := data_node(256); 
     
-    // 預期 Semantic Error: 'FACTOR' is not a function/procedure.
-    FACTOR(); 
-end ErrNotSubprogram.
+    // Trigger: constant literal invoked as subprogram
+    SCALE_FACTOR(); 
+end invalid_invocation_target.

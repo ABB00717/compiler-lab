@@ -1,32 +1,32 @@
-(* fib.delphi
+(* iterative_sequence_gen.del
  *
- * This test program computes the Nth Fibonacci number
+ * Implements a standard iterative sequence computation.
  *)
 
-program fib;
+program sequence_gen;
 
-    // constant
-    const N = 8;
+    // execution parameters
+    const SEQ_LIMIT = 12;
 
-    // variables
-    var n, Fn, FNminus1, temp: integer;
+    // operational state
+    var idx, curr, prev, buf: integer;
 
 begin
-    // variable initialization
-    n := N;
-    Fn := 1;
-    FNminus1 := 1;
+    // initialize state machine
+    idx := SEQ_LIMIT;
+    curr := 1;
+    prev := 1;
 
-    // compute the nth Fibonacci number
-    while (n > 2) do
+    // execute sequence logic
+    while (idx > 2) do
     begin
-      temp := Fn;
-      Fn := Fn + FNminus1;
-      FNminus1 := temp;
-      n := n - 1;
+      buf := curr;
+      curr := curr + prev;
+      prev := buf;
+      idx := idx - 1;
     end;
 
-    // print result
-    write "Result of computation: ";
-    writeln n;
-end fib.
+    // output terminal state
+    write "Final state value: ";
+    writeln idx;
+end sequence_gen.

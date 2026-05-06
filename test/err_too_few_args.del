@@ -1,11 +1,11 @@
-program ErrTooFewArgs;
+program signature_underflow;
 
-procedure PrintData(id: integer, score: real, pass: boolean);
+procedure log_telemetry(node_id: integer, signal: real, is_active: boolean);
 begin
-    writeln id;
-end PrintData;
+    writeln node_id;
+end log_telemetry;
 
 begin
-    // 預期 Semantic Error: Too few arguments in call to 'PrintData'.
-    PrintData(101, 95.5); 
-end ErrTooFewArgs.
+    // Trigger: insufficient arguments provided for procedure invocation
+    log_telemetry(4096, 88.7); 
+end signature_underflow;

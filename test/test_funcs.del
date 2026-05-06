@@ -1,17 +1,17 @@
-program TestFuncs;
-    var res : integer;
+program subprogram_module;
+    var global_ptr : integer;
 
-function add(x : integer, y : integer) : integer;
+function accumulate(val1 : integer, val2 : integer) : integer;
 begin
-    return x + y;
-end add;
+    return val1 + val2;
+end accumulate;
 
-procedure PrintVal(v : integer);
+procedure log_metric(signal : integer);
 begin
-    write v;
-end PrintVal;
+    write signal;
+end log_metric;
 
 begin
-    res := add(10, 20);
-    PrintVal(res);
-end TestFuncs.
+    global_ptr := accumulate(50, 150);
+    log_metric(global_ptr);
+end subprogram_module.

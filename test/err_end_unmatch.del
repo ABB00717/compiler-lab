@@ -1,9 +1,9 @@
-program EndIdMismatchErr;
-function Calc: integer;
+program block_closure_validation;
+function fetch_metric: integer;
 begin
     return 1;
-end WrongName; // 預期 Semantic Error: Function end identifier does not match.
+end fetch_invalid; // Trigger: block terminator mismatch
 
 begin
-write "Hello";
-end EndIdMismatchErr.
+write "System check";
+end block_closure_validation.

@@ -1,11 +1,11 @@
-program ErrFuncAsStmt;
+program function_statement_violation;
 
-function CalculateNum(x: integer): integer;
+function transform_scalar(input: integer): integer;
 begin
-    return x * 2;
-end CalculateNum;
+    return input * 4;
+end transform_scalar;
 
 begin
-    // 預期 Semantic Error: Only procedures can be called as statements.
-    CalculateNum(5); 
-end ErrFuncAsStmt.
+    // Trigger: function call utilized as standalone statement
+    transform_scalar(1024); 
+end function_statement_violation.

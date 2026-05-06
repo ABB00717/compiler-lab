@@ -1,8 +1,9 @@
-(* Hello World Example *)
-program HelloWorld;
+(* entry_point.del
+ * Basic system output test.
+ *)
+program entry_point;
 
-// Main Statements
 begin
-  // Print text to the console
-  write ("Hello World");
-end HelloWorld.
+  // Validate standard output stream
+  write ("System initialized successfully");
+end entry_point.

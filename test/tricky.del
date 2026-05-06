@@ -1,134 +1,132 @@
-program UltimateTrickyTest;
+program system_stress_validation;
 
 (* =======================================================
- * 1. 全域宣告與極端常數摺疊 (Compile-Time Evaluation)
+ * 1. Global declarations and compile-time evaluation
  * ======================================================= *)
-const PI = 3.1415926;
-const BASE_OFFSET = -10 + (5 * 4) / 2 mod 3; // 測試括號優先級、負號與 Mod
-const MAGIC_NUM = BASE_OFFSET + 42;
-const IS_READY = not (BASE_OFFSET = 0) and (MAGIC_NUM >= 40) or false;
-const STR_CONST = "Welcome to the ""Ultimate"" Compiler Test!";
+const CIRCLE_RATIO = 3.1415926;
+const INITIAL_DRIFT = -20 + (10 * 2) / 1 mod 5; // Validate precedence and operators
+const ENCODED_SEED = INITIAL_DRIFT + 88;
+const READY_FLAG = not (INITIAL_DRIFT = 0) and (ENCODED_SEED >= 50) or true;
+const WELCOME_BANNER = "System check: ""Stress"" Test in progress...";
 
-var g_int1, g_int2: integer; 
-var g_real: real;
-var g_flag: boolean;
-// 測試變數宣告時的 opt_init (雖然目前 Parser 不轉成賦值指令，但語法必須過)
-var initializedVar: integer = 999; 
+var global_reg1, global_reg2: integer; 
+var global_float: real;
+var state_bit: boolean;
+// Variable declaration with optional initialization
+var prepped_val: integer = 1024; 
 
-var g_intArray: array [0, 100] of integer;
-var g_realArray: array [1, 50] of real;
+var int_buffer: array [0, 100] of integer;
+var float_buffer: array [1, 50] of real;
 
 
 (* =======================================================
- * 2. 遞迴函數與隱式型別轉換 (Implicit Conversions)
+ * 2. Recursive logic and implicit conversions
  * ======================================================= *)
-function MathMagic(a: real, b: integer, c: boolean): real;
-const LOCAL_MULTIPLIER = 2.5;
-var result: real;
+function transform_logic(input_f: real, input_i: integer, condition: boolean): real;
+const SCALING_FACTOR = 4.2;
+var output: real;
 begin
-    if c = true then
-        // a (real) + b (int) * const (real) => 引發 Warning 但必須推導為 Real
-        result := a + b * LOCAL_MULTIPLIER;
+    if condition = true then
+        // real + integer * real -> implicit promotion to real
+        output := input_f + input_i * SCALING_FACTOR;
     else
     begin
-        const INNER_CONST = 10;
-        result := b mod INNER_CONST; // int 轉 real 的 Warning
+        const LOCAL_LIMIT = 15;
+        output := input_i mod LOCAL_LIMIT; // integer to real promotion
     end;
     
-    return result;
-end MathMagic;
+    return output;
+end transform_logic;
 
-function Factorial(n: integer): integer;
+function calculate_recursion(seed: integer): integer;
 begin
-    if n <= 1 then 
+    if seed <= 1 then 
         return 1;
     else 
-        return n * Factorial(n - 1); // 遞迴呼叫
-end Factorial;
+        return seed * calculate_recursion(seed - 1); 
+end calculate_recursion;
 
 
 (* =======================================================
- * 3. 巢狀迴圈、Dangling-Else 與陣列極限操作
+ * 3. Deep nesting and scoping tests
  * ======================================================= *)
-procedure DeepNesting(limit: integer);
+procedure process_iterations(boundary: integer);
 var i, j: integer;
-var temp: real;
+var cache: real;
 begin
-    for i := 1 to limit do
+    for i := 1 to boundary do
     begin
-        j := limit;
+        j := boundary;
         while j > 0 do
         begin
             repeat
-                // 陣列索引包含複雜四則運算與 Function 呼叫
-                g_intArray[(i * j) mod 100 + Factorial(3)] := i + j;
+                // Array indexing with complex expressions
+                int_buffer[(i * j) mod 100 + calculate_recursion(3)] := i + j;
                 
-                // 終極 Dangling-Else 測試
+                // Nesting logic check
                 if i > 5 then
                     if j < 2 then
-                        writeln "Critical Depth Reached";
+                        writeln "Lower boundary hit";
                     else
-                        writeln "Going Deeper";
+                        writeln "Processing depth...";
                 else
-                    temp := MathMagic(3.14, j, IS_READY); // Function 做為 Rvalue
+                    cache := transform_logic(2.718, j, READY_FLAG); 
                 
                 j := j - 1;
             until j <= 0;
         end;
     end;
-end DeepNesting;
+end process_iterations;
 
-procedure ParamlessProc;
-var shadowFlag: string;
+procedure notify_empty;
+var status_msg: string;
 begin
-    shadowFlag := "This procedure takes no arguments!";
-    writeln shadowFlag;
-end ParamlessProc;
+    status_msg := "Null-parameter notification triggered.";
+    writeln status_msg;
+end notify_empty;
 
 
 (* =======================================================
- * 4. 主程式執行區塊與變數遮蔽 (Scope Shadowing)
+ * 4. Main execution and shadowing
  * ======================================================= *)
 begin
-    writeln STR_CONST;
+    writeln WELCOME_BANNER;
     
-    g_int1 := 5;
-    g_int2 := 10;
+    global_reg1 := 10;
+    global_reg2 := 20;
     
-    // 陣列賦值伴隨隱式型別轉換 (Int to Real Array)
-    g_realArray[1] := Factorial(g_int1);
+    // Assignment with implicit cast
+    float_buffer[1] := calculate_recursion(global_reg1 / 2);
     
-    (* 測試 4.1：無參數 Subprogram 呼叫的兩種合法型態 *)
-    ParamlessProc;     // 沒括號
-    ParamlessProc();   // 有括號 (opt_invoke 空參數)
+    (* 4.1: Invocation variations *)
+    notify_empty;     
+    notify_empty();   
     
-    (* 測試 4.2：瘋狂的 Block 變數遮蔽 (Shadowing) *)
+    (* 4.2: Scope shadowing validation *)
     begin
-        // 遮蔽全域 g_int1 (變成常數)
-        const g_int1 = 777; 
-        // 遮蔽全域 g_int2 (變成浮點數)
-        var g_int2: real;   
+        // Shadow global_reg1 with a constant
+        const global_reg1 = 555; 
+        // Shadow global_reg2 with a real
+        var global_reg2: real;   
         
-        g_int2 := 99.9;
-        g_real := g_int1 + g_int2; // Const int + Var real
+        global_reg2 := 123.45;
+        global_float := global_reg1 + global_reg2; 
         
-        writeln "Entering deepest scope...";
+        writeln "Entering sub-scope...";
         begin
-            // 再次遮蔽 g_int1，這次變成字串！
-            var g_int1: string; 
-            g_int1 := "I am a shadowed string now!";
-            writeln g_int1;
+            // Shadow global_reg1 with a string
+            var global_reg1: string; 
+            global_reg1 := "Contextual shadow string";
+            writeln global_reg1;
         end;
-        // 離開內層，字串 g_int1 消滅。現在印出的是浮點數 g_int2
-        writeln g_int2;
+        writeln global_reg2;
     end;
-    // 離開外層，所有遮蔽解除。現在 g_int1 變回整數 5
     
-    (* 測試 4.3：複雜布林邏輯與 Procedure 呼叫 *)
-    if (g_int1 = 5) and (not IS_READY) or (g_realArray[1] >= 0.0) then
-        DeepNesting(3); // Procedure 呼叫作為陳述句
+    (* 4.3: Boolean logic and procedure calls *)
+    if (global_reg1 = 10) and (READY_FLAG) or (float_buffer[1] > -1.0) then
+        process_iterations(5); 
     else
-        writeln "Conditions not met.";
+        writeln "Initial conditions failed.";
         
-    read g_flag;
-end UltimateTrickyTest.
+    read state_bit;
+end system_stress_validation.

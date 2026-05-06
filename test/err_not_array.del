@@ -1,5 +1,6 @@
-program ArrayBoundsErr;
-var arr: integer;
+program array_primitive_mismatch;
+var scalar_val: integer;
 begin
-    write arr[1];
-end ArrayBoundsErr.
+    // Trigger: indexed access attempt on non-array type
+    write scalar_val[8];
+end array_primitive_mismatch.

@@ -1,10 +1,10 @@
-program TestScope;
-    var a : integer;
-procedure sub;
-    var a : integer;
+program scope_isolation_test;
+    var shared_reg : integer;
+procedure local_routine;
+    var shared_reg : integer;
 begin
-    a := 10;
-end sub;
+    shared_reg := 1024;
+end local_routine;
 begin
-    a := 5;
-end TestScope.
+    shared_reg := 512;
+end scope_isolation_test.

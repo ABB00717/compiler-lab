@@ -1,11 +1,11 @@
-program ErrDivZero;
+program arithmetic_validation;
 
-// 預期 Semantic Error: Division by zero. (發生在 AST evaluate_binary_op 階段)
-const CRASH_VAL = 100 / (10 - 10);
+// Verify handling of zero-denominator cases during static evaluation
+const FAULT_NODE = 850 / (25 * 4 - 100);
 
-// 或者測試 modulo
-const CRASH_MOD = 50 % 0;
+// Verify modulo operator against zero divisor
+const MOD_FAULT = 99 % (10 - 10);
 
 begin
-    writeln CRASH_VAL;
-end ErrDivZero.
+    writeln FAULT_NODE;
+end arithmetic_validation.

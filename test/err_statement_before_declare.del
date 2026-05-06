@@ -1,7 +1,8 @@
-program DeclsAfterStmtsErr;
-var x: integer;
+program syntax_ordering;
+var primary_reg: integer;
 begin
-    x := 1;
-    const Y = 2; 
-    var z: real;
-end DeclsAfterStmtsErr.
+    primary_reg := 1;
+    // Trigger: declaration attempt following execution block initiation
+    const SECONDARY_VAL = 512; 
+    var auxiliary_reg: real;
+end syntax_ordering.

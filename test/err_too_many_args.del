@@ -1,13 +1,13 @@
-program ErrTooManyArgs;
+program signature_overflow;
 
-var result: integer;
+var cache_ptr: integer;
 
-function AddTwo(a: integer, b: integer): integer;
+function compute_delta(val1: integer, val2: integer): integer;
 begin
-    return a + b;
-end AddTwo;
+    return val1 + val2;
+end compute_delta;
 
 begin
-    // 預期 Semantic Error: Too many arguments in call to 'AddTwo'.
-    result := AddTwo(10, 20, 30);
-end ErrTooManyArgs.
+    // Trigger: argument count exceeds defined function signature
+    cache_ptr := compute_delta(128, 256, 512);
+end signature_overflow;

@@ -1,12 +1,12 @@
-program TestDecls;
-    const max = 100;
-    const pi = 3.14159;
-    const msg = "Hello World";
-    const flag = true;
-    var i, j : integer = 0;
-    var f : real;
-    var s : string;
-    var b : boolean = false;
-    var arr : array [1, 10] of integer;
+program metadata_registry;
+    const LIMIT = 1024;
+    const RATIO = 0.707;
+    const BANNER = "System Ready";
+    const ACTIVE = false;
+    var node_a, node_b : integer = 1;
+    var signal : real;
+    var descriptor : string;
+    var ready_bit : boolean = true;
+    var data_block : array [0, 64] of integer;
 begin
-end TestDecls.
+end metadata_registry.

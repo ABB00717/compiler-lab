@@ -1,18 +1,19 @@
-program wtf;
+program undefined_reference_test;
 
-    var res : integer;
+    var output_val : integer;
 
-function add(x : integer, y : integer) : integer;
+function compute_sum(op1 : integer, op2 : integer) : integer;
 begin
-    return x + y + z;
-end add;
+    // Trigger: reference to undefined symbol 'z'
+    return op1 + op2 + z;
+end compute_sum;
 
-procedure PrintVal(num : integer);
+procedure display_output(val : integer);
 begin
-    write num;
-end PrintVal;
+    write val;
+end display_output;
 
 begin
-    res := add(10, 20);
-    PrintVal(res);
-end wtf.
+    output_val := compute_sum(100, 200);
+    display_output(output_val);
+end undefined_reference_test.

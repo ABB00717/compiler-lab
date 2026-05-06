@@ -1,13 +1,13 @@
-program ProcAsExprErr;
+program rvalue_procedure_check;
 
-var x: integer;
+var output_reg: integer;
 
-procedure DoNothing;
+procedure execute_no_op;
 begin
-write "hello";
-end DoNothing;
+write "log: idle";
+end execute_no_op;
 
 begin
-    // 預期 Semantic Error: Procedure cannot be used in an expression.
-    x := DoNothing() + 1; 
-end ProcAsExprErr.
+    // Trigger: procedure return used as operand in arithmetic expression
+    output_reg := execute_no_op() + 100; 
+end rvalue_procedure_check.

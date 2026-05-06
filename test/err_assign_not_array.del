@@ -1,5 +1,6 @@
-program ArrayBoundsErr;
-var arr: integer;
+program memory_map_mismatch;
+var stack_ptr: integer;
 begin
-    arr[1] := 5;
-end ArrayBoundsErr.
+    // Trigger: index operation on scalar register
+    stack_ptr[0] := 256;
+end memory_map_mismatch.
