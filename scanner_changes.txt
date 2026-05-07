@@ -2,7 +2,7 @@ scanner 變動說明：
 
 - 整合 Yacc：引入 y.tab.h，將 printf 改為 return 傳回 token ID，並透過 yylval 傳遞語意值 (int/real/string)。
 - 關鍵字處理：支援不分大小寫識別，並新增 read 等關鍵字映射。
-- 標誌符與符號表：識別碼正規表示式加入底線支援；移除 scanner 內的私有符號表邏輯，改由 parser 統一管理。
+- 標誌符與符號表：移除 scanner 內的私有符號表邏輯，改由 parser 統一管理。
 - 運算子與複合符號：新增 % (MOD)，並將 :=, <=, <>, >= 等正確映射至 yacc 定義的 token。
 - 數值與字串處理：實數改用 REAL_LIT 返回；字串新增雙引號轉義 (如 "" 轉為 ")。
 - 結構調整：刪除 main.l 內的 main()，改由 parser.y 啟動程序。
