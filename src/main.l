@@ -12,7 +12,7 @@
 #define token(t) { LIST; printf("<%s>\n", #t); return t; }
 #define tokenInteger(t, i) { LIST; printf("<%s: %d>\n", #t, i); yylval.i_val = i; return INT_LIT; }
 #define tokenReal(t, r) { LIST; printf("<%s: %f>\n", #t, r); yylval.r_val = r; return REAL_LIT; }
-#define tokenString(t, s) { LIST; printf("<%s: %s>\n", #t, s); yylval.s_val = strdup(s); return ID; }
+#define tokenIdentifier(t, s) { LIST; printf("<%s: %s>\n", #t, s); yylval.s_val = strdup(s); return ID; }
 
 int linenum = 1;
 char buf[MAX_LINE_LENG];
@@ -62,7 +62,7 @@ Keyword keywords[] = {
 
 [+-]?[0-9]+\.[0-9]+([eE][+-]?[0-9]+)? { tokenReal(real, atof(yytext)); }
 
-[a-zA-Z][a-zA-Z0-9_]* {
+[a-zA-Z][a-zA-Z0-9]* {
     // Keywords are case-insensitive
     for (int i = 0; i < NUM_KEYWORDS; i++) {
         if (strcasecmp(yytext, keywords[i].name) == 0) {
@@ -76,8 +76,9 @@ Keyword keywords[] = {
             return keywords[i].token;
         }
     }
+
     // Identifiers
-    tokenString(id, yytext);
+    tokenIdentifier(id, yytext);
 }
 
 \"([^\"\n]|\"\")*\" {
