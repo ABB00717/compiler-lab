@@ -1,9 +1,9 @@
-program dynamic_const_violation;
+program dynamicConstViolation;
 
-var runtime_seed: integer;
+var runtimeSeed: integer;
 // Trigger: constant initialization requires compile-time resolvable expression
-const STATIC_NODE = runtime_seed * 4; 
+const staticNode = runtimeSeed * 4; 
 
 begin
-    runtime_seed := 1024;
-end dynamic_const_violation.
+    runtimeSeed := 1024;
+end dynamicConstViolation.

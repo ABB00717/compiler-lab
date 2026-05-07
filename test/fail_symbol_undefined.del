@@ -1,5 +1,5 @@
-program symbol_validation;
+program symbolValidation;
 begin
     // Trigger: reference to unallocated memory address
-    target_node := 1024; 
-end symbol_validation.
+    targetNode := 1024; 
+end symbolValidation.

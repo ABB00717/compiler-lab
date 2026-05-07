@@ -1,11 +1,11 @@
-program param_type_validation;
-procedure sync_state(id: integer, label: string, ratio: real, active: boolean);
+program paramTypeValidation;
+procedure syncState(id: integer, label: string, ratio: real, active: boolean);
 begin
     // Trigger: procedure attempting return value (semantic violation)
     // Note: This also triggers arg type mismatch below
     return 0;
-end sync_state;
+end syncState;
 begin
     // Trigger: final argument type (integer expression) mismatches boolean signature
-    sync_state(128, "node_alpha", 0.707, 10 + 5);
-end param_type_validation.
+    syncState(128, "nodeAlpha", 0.707, 10 + 5);
+end paramTypeValidation.

@@ -1,11 +1,11 @@
-program signature_underflow;
+program signatureUnderflow;
 
-procedure log_telemetry(node_id: integer, signal: real, is_active: boolean);
+procedure logTelemetry(nodeId: integer, signal: real, isActive: boolean);
 begin
-    writeln node_id;
-end log_telemetry;
+    writeln nodeId;
+end logTelemetry;
 
 begin
     // Trigger: insufficient arguments provided for procedure invocation
-    log_telemetry(4096, 88.7); 
-end signature_underflow;
+    logTelemetry(4096, 88.7); 
+end signatureUnderflow;

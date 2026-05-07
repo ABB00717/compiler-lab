@@ -1,13 +1,13 @@
-program signature_overflow;
+program signatureOverflow;
 
-var cache_ptr: integer;
+var cachePtr: integer;
 
-function compute_delta(val1: integer, val2: integer): integer;
+function computeDelta(val1: integer, val2: integer): integer;
 begin
     return val1 + val2;
-end compute_delta;
+end computeDelta;
 
 begin
     // Trigger: argument count exceeds defined function signature
-    cache_ptr := compute_delta(128, 256, 512);
-end signature_overflow;
+    cachePtr := computeDelta(128, 256, 512);
+end signatureOverflow;

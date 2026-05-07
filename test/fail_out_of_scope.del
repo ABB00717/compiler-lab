@@ -1,9 +1,9 @@
-program scope_lifetime_validation;
+program scopeLifetimeValidation;
 begin
     begin
-        var local_ptr: integer;
-        local_ptr := 256;
+        var localPtr: integer;
+        localPtr := 256;
     end;
     // Trigger: access attempt on deallocated local scope symbol
-    local_ptr := 512; 
-end scope_lifetime_validation.
+    localPtr := 512; 
+end scopeLifetimeValidation.

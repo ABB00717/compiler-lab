@@ -1,11 +1,11 @@
-program arithmetic_validation;
+program arithmeticValidation;
 
 // Verify handling of zero-denominator cases during static evaluation
-const FAULT_NODE = 850 / (25 * 4 - 100);
+const faultNode = 850 / (25 * 4 - 100);
 
 // Verify modulo operator against zero divisor
-const MOD_FAULT = 99 % (10 - 10);
+const modFault = 99 % (10 - 10);
 
 begin
-    writeln FAULT_NODE;
-end arithmetic_validation.
+    writeln faultNode;
+end arithmeticValidation.

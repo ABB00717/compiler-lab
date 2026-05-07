@@ -3,17 +3,17 @@
  * Implements a standard iterative sequence computation.
  *)
 
-program sequence_gen;
+program sequenceGen;
 
     // execution parameters
-    const SEQ_LIMIT = 12;
+    const seqLimit = 12;
 
     // operational state
     var idx, curr, prev, buf: integer;
 
 begin
     // initialize state machine
-    idx := SEQ_LIMIT;
+    idx := seqLimit;
     curr := 1;
     prev := 1;
 
@@ -29,4 +29,4 @@ begin
     // output terminal state
     write "Final state value: ";
     writeln idx;
-end sequence_gen.
+end sequenceGen.

@@ -1,6 +1,6 @@
-program array_primitive_mismatch;
-var scalar_val: integer;
+program arrayPrimitiveMismatch;
+var scalarVal: integer;
 begin
     // Trigger: indexed access attempt on non-array type
-    write scalar_val[8];
-end array_primitive_mismatch.
+    write scalarVal[8];
+end arrayPrimitiveMismatch.

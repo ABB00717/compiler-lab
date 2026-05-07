@@ -1,12 +1,12 @@
-program metadata_registry;
-    const LIMIT = 1024;
-    const RATIO = 0.707;
-    const BANNER = "System Ready";
-    const ACTIVE = false;
-    var node_a, node_b : integer = 1;
+program metadataRegistry;
+    const limit = 1024;
+    const ratio = 0.707;
+    const banner = "System Ready";
+    const active = false;
+    var nodeA, nodeB : integer = 1;
     var signal : real;
     var descriptor : string;
-    var ready_bit : boolean = true;
-    var data_block : array [0, 64] of integer;
+    var readyBit : boolean = true;
+    var dataBlock : array [0, 64] of integer;
 begin
-end metadata_registry.
+end metadataRegistry.

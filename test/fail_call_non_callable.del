@@ -1,14 +1,14 @@
-program invalid_invocation_target;
+program invalidInvocationTarget;
 
-const SCALE_FACTOR = 10;
-var data_node: real;
-var result_cache: real;
+const scaleFactor = 10;
+var dataNode: real;
+var resultCache: real;
 
 begin
-    data_node := 2.718;
+    dataNode := 2.718;
     // Trigger: scalar variable invoked as subprogram
-    result_cache := data_node(256); 
+    resultCache := dataNode(256); 
     
     // Trigger: constant literal invoked as subprogram
-    SCALE_FACTOR(); 
-end invalid_invocation_target.
+    scaleFactor(); 
+end invalidInvocationTarget.

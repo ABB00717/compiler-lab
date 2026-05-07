@@ -2,26 +2,26 @@
  * Logic module with basic arithmetic functions.
  *)
 
-program logic_module;
+program logicModule;
 
 // system constants
-const BASE_VAL = 5;
+const baseVal = 5;
 
 // global state
-var computed_result: integer;
+var computedResult: integer;
 
 // arithmetic summation logic
-function sum_operands(val1:integer, val2:integer): integer;
+function sumOperands(val1:integer, val2:integer): integer;
 begin
   return val1 + val2;
-end sum_operands;
+end sumOperands;
 
 // primary execution block
 begin
-  computed_result := sum_operands(BASE_VAL, 25);
-  if (computed_result > 10) then
-    write -computed_result;
+  computedResult := sumOperands(baseVal, 25);
+  if (computedResult > 10) then
+    write -computedResult;
   else
-    write computed_result;
+    write computedResult;
   writeln "Operation completed.";
-end logic_module.
+end logicModule.

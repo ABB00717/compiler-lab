@@ -1,5 +1,5 @@
-program terminator_validation;
-var stream_id: integer // Trigger: missing statement terminator
+program terminatorValidation;
+var streamId: integer // Trigger: missing statement terminator
 begin
-    stream_id := 100;
-end terminator_validation.
+    streamId := 100;
+end terminatorValidation.

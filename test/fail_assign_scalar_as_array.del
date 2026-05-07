@@ -1,6 +1,6 @@
-program memory_map_mismatch;
-var stack_ptr: integer;
+program memoryMapMismatch;
+var stackPtr: integer;
 begin
     // Trigger: index operation on scalar register
-    stack_ptr[0] := 256;
-end memory_map_mismatch.
+    stackPtr[0] := 256;
+end memoryMapMismatch.

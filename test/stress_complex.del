@@ -1,56 +1,56 @@
-program system_stress_validation;
+program systemStressValidation;
 
 (* =======================================================
  * 1. Global declarations and compile-time evaluation
  * ======================================================= *)
-const CIRCLE_RATIO = 3.1415926;
-const INITIAL_DRIFT = -20 + (10 * 2) / 1 mod 5; // Validate precedence and operators
-const ENCODED_SEED = INITIAL_DRIFT + 88;
-const READY_FLAG = not (INITIAL_DRIFT = 0) and (ENCODED_SEED >= 50) or true;
-const WELCOME_BANNER = "System check: ""Stress"" Test in progress...";
+const circleRatio = 3.1415926;
+const initialDrift = -20 + (10 * 2) / 1 mod 5; // Validate precedence and operators
+const encodedSeed = initialDrift + 88;
+const readyFlag = not (initialDrift = 0) and (encodedSeed >= 50) or true;
+const welcomeBanner = "System check: ""Stress"" Test in progress...";
 
-var global_reg1, global_reg2: integer; 
-var global_float: real;
-var state_bit: boolean;
+var globalReg1, globalReg2: integer; 
+var globalFloat: real;
+var stateBit: boolean;
 // Variable declaration with optional initialization
-var prepped_val: integer = 1024; 
+var preppedVal: integer = 1024; 
 
-var int_buffer: array [0, 100] of integer;
-var float_buffer: array [1, 50] of real;
+var intBuffer: array [0, 100] of integer;
+var floatBuffer: array [1, 50] of real;
 
 
 (* =======================================================
  * 2. Recursive logic and implicit conversions
  * ======================================================= *)
-function transform_logic(input_f: real, input_i: integer, condition: boolean): real;
-const SCALING_FACTOR = 4.2;
+function transformLogic(inputF: real, inputI: integer, condition: boolean): real;
+const scalingFactor = 4.2;
 var output: real;
 begin
     if condition = true then
         // real + integer * real -> implicit promotion to real
-        output := input_f + input_i * SCALING_FACTOR;
+        output := inputF + inputI * scalingFactor;
     else
     begin
-        const LOCAL_LIMIT = 15;
-        output := input_i mod LOCAL_LIMIT; // integer to real promotion
+        const localLimit = 15;
+        output := inputI mod localLimit; // integer to real promotion
     end;
     
     return output;
-end transform_logic;
+end transformLogic;
 
-function calculate_recursion(seed: integer): integer;
+function calculateRecursion(seed: integer): integer;
 begin
     if seed <= 1 then 
         return 1;
     else 
-        return seed * calculate_recursion(seed - 1); 
-end calculate_recursion;
+        return seed * calculateRecursion(seed - 1); 
+end calculateRecursion;
 
 
 (* =======================================================
  * 3. Deep nesting and scoping tests
  * ======================================================= *)
-procedure process_iterations(boundary: integer);
+procedure processIterations(boundary: integer);
 var i, j: integer;
 var cache: real;
 begin
@@ -61,7 +61,7 @@ begin
         begin
             repeat
                 // Array indexing with complex expressions
-                int_buffer[(i * j) mod 100 + calculate_recursion(3)] := i + j;
+                intBuffer[(i * j) mod 100 + calculateRecursion(3)] := i + j;
                 
                 // Nesting logic check
                 if i > 5 then
@@ -70,63 +70,63 @@ begin
                     else
                         writeln "Processing depth...";
                 else
-                    cache := transform_logic(2.718, j, READY_FLAG); 
+                    cache := transformLogic(2.718, j, readyFlag); 
                 
                 j := j - 1;
             until j <= 0;
         end;
     end;
-end process_iterations;
+end processIterations;
 
-procedure notify_empty;
-var status_msg: string;
+procedure notifyEmpty;
+var statusMsg: string;
 begin
-    status_msg := "Null-parameter notification triggered.";
-    writeln status_msg;
-end notify_empty;
+    statusMsg := "Null-parameter notification triggered.";
+    writeln statusMsg;
+end notifyEmpty;
 
 
 (* =======================================================
  * 4. Main execution and shadowing
  * ======================================================= *)
 begin
-    writeln WELCOME_BANNER;
+    writeln welcomeBanner;
     
-    global_reg1 := 10;
-    global_reg2 := 20;
+    globalReg1 := 10;
+    globalReg2 := 20;
     
     // Assignment with implicit cast
-    float_buffer[1] := calculate_recursion(global_reg1 / 2);
+    floatBuffer[1] := calculateRecursion(globalReg1 / 2);
     
     (* 4.1: Invocation variations *)
-    notify_empty;     
-    notify_empty();   
+    notifyEmpty;     
+    notifyEmpty();   
     
     (* 4.2: Scope shadowing validation *)
     begin
-        // Shadow global_reg1 with a constant
-        const global_reg1 = 555; 
-        // Shadow global_reg2 with a real
-        var global_reg2: real;   
+        // Shadow globalReg1 with a constant
+        const globalReg1 = 555; 
+        // Shadow globalReg2 with a real
+        var globalReg2: real;   
         
-        global_reg2 := 123.45;
-        global_float := global_reg1 + global_reg2; 
+        globalReg2 := 123.45;
+        globalFloat := globalReg1 + globalReg2; 
         
         writeln "Entering sub-scope...";
         begin
-            // Shadow global_reg1 with a string
-            var global_reg1: string; 
-            global_reg1 := "Contextual shadow string";
-            writeln global_reg1;
+            // Shadow globalReg1 with a string
+            var globalReg1: string; 
+            globalReg1 := "Contextual shadow string";
+            writeln globalReg1;
         end;
-        writeln global_reg2;
+        writeln globalReg2;
     end;
     
     (* 4.3: Boolean logic and procedure calls *)
-    if (global_reg1 = 10) and (READY_FLAG) or (float_buffer[1] > -1.0) then
-        process_iterations(5); 
+    if (globalReg1 = 10) and (readyFlag) or (floatBuffer[1] > -1.0) then
+        processIterations(5); 
     else
         writeln "Initial conditions failed.";
         
-    read state_bit;
-end system_stress_validation.
+    read stateBit;
+end systemStressValidation.

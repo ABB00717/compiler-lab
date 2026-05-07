@@ -1,10 +1,10 @@
-program scope_isolation_test;
-    var shared_reg : integer;
-procedure local_routine;
-    var shared_reg : integer;
+program scopeIsolationTest;
+    var sharedReg : integer;
+procedure localRoutine;
+    var sharedReg : integer;
 begin
-    shared_reg := 1024;
-end local_routine;
+    sharedReg := 1024;
+end localRoutine;
 begin
-    shared_reg := 512;
-end scope_isolation_test.
+    sharedReg := 512;
+end scopeIsolationTest.

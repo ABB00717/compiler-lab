@@ -1,6 +1,6 @@
-program read_only_violation;
-const GLOBAL_LIMIT = 500;
+program readOnlyViolation;
+const globalLimit = 500;
 begin
     // Trigger: mutation attempt on immutable symbol
-    GLOBAL_LIMIT := 1024; 
-end read_only_violation.
+    globalLimit := 1024; 
+end readOnlyViolation.

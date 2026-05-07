@@ -1,13 +1,13 @@
-program index_integrity_check;
+program indexIntegrityCheck;
 
-var data_buffer: array [0, 50] of real;
-var float_ptr: real;
+var dataBuffer: array [0, 50] of real;
+var floatPtr: real;
 
 begin
-    float_ptr := 3.5;
+    floatPtr := 3.5;
     // Trigger: non-integer expression used for index
-    data_buffer[float_ptr] := 102.4;
+    dataBuffer[floatPtr] := 102.4;
     
     // Trigger: string literal used for index
-    data_buffer["invalid_ptr"] := 50.0;
-end index_integrity_check.
+    dataBuffer["invalidPtr"] := 50.0;
+end indexIntegrityCheck.

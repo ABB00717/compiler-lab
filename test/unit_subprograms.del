@@ -1,17 +1,17 @@
-program subprogram_module;
-    var global_ptr : integer;
+program subprogramModule;
+    var globalPtr : integer;
 
 function accumulate(val1 : integer, val2 : integer) : integer;
 begin
     return val1 + val2;
 end accumulate;
 
-procedure log_metric(signal : integer);
+procedure logMetric(signal : integer);
 begin
     write signal;
-end log_metric;
+end logMetric;
 
 begin
-    global_ptr := accumulate(50, 150);
-    log_metric(global_ptr);
-end subprogram_module.
+    globalPtr := accumulate(50, 150);
+    logMetric(globalPtr);
+end subprogramModule.

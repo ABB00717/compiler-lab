@@ -1,6 +1,6 @@
-program registry_collision;
-var node_alpha: integer;
-var node_alpha: real; // Trigger: redundant symbol allocation
+program registryCollision;
+var nodeAlpha: integer;
+var nodeAlpha: real; // Trigger: redundant symbol allocation
 begin
-    node_alpha := 128;
-end registry_collision.
+    nodeAlpha := 128;
+end registryCollision.

@@ -1,11 +1,11 @@
-program function_statement_violation;
+program functionStatementViolation;
 
-function transform_scalar(input: integer): integer;
+function transformScalar(input: integer): integer;
 begin
     return input * 4;
-end transform_scalar;
+end transformScalar;
 
 begin
     // Trigger: function call utilized as standalone statement
-    transform_scalar(1024); 
-end function_statement_violation.
+    transformScalar(1024); 
+end functionStatementViolation.

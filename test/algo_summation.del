@@ -1,19 +1,19 @@
 (* accumulation_loop.del
  *
- * Compute total accumulation from 1 to THRESHOLD.
+ * Compute total accumulation from 1 to threshold.
  *)
 
-program accumulation_loop;
+program accumulationLoop;
 
   // configuration and state
-  const THRESHOLD = 15;
+  const threshold = 15;
   var total, ptr: integer;
 
 begin
   total := 0;
   ptr := 0;
 
-  while (ptr <= THRESHOLD) do
+  while (ptr <= threshold) do
     begin
       total := total + ptr;
       ptr := ptr + 1;
@@ -21,4 +21,4 @@ begin
 
   write "Accumulated total: ";
   writeln total;
-end accumulation_loop.
+end accumulationLoop.

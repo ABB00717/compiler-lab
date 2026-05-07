@@ -1,13 +1,13 @@
-program rvalue_procedure_check;
+program rvalueProcedureCheck;
 
-var output_reg: integer;
+var outputReg: integer;
 
-procedure execute_no_op;
+procedure executeNoOp;
 begin
 write "log: idle";
-end execute_no_op;
+end executeNoOp;
 
 begin
     // Trigger: procedure return used as operand in arithmetic expression
-    output_reg := execute_no_op() + 100; 
-end rvalue_procedure_check.
+    outputReg := executeNoOp() + 100; 
+end rvalueProcedureCheck.

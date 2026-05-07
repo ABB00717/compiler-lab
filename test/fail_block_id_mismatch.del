@@ -1,9 +1,9 @@
-program block_closure_validation;
-function fetch_metric: integer;
+program blockClosureValidation;
+function fetchMetric: integer;
 begin
     return 1;
-end fetch_invalid; // Trigger: block terminator mismatch
+end fetchInvalid; // Trigger: block terminator mismatch
 
 begin
 write "System check";
-end block_closure_validation.
+end blockClosureValidation.

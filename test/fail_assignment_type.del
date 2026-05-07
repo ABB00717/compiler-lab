@@ -1,7 +1,7 @@
-program type_integrity_check;
-var buffer_size: integer;
+program typeIntegrityCheck;
+var bufferSize: integer;
 var metadata: string;
 begin
     // Trigger: incompatible type assignment to integer register
-    buffer_size := "unsupported_stream"; 
-end type_integrity_check.
+    bufferSize := "unsupportedStream"; 
+end typeIntegrityCheck.
