@@ -3,4 +3,7 @@ src/main
 src/parser
 src/y.tab.c
 src/y.tab.h
+javaa/
 *.o
+*.j
+*.class
