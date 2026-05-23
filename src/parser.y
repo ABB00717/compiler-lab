@@ -87,6 +87,91 @@ typedef struct {
 } ExprAttr;
 
 Symbol *last_func = NULL;
+
+#include <stdarg.h>
+
+/* Code Generation State and Helpers */
+FILE *f_out = NULL;
+char *current_class_name = NULL;
+int next_local_index = 0;
+int in_main = 0;
+int label_counter = 0;
+
+int get_new_label() {
+    return label_counter++;
+}
+
+void emit(const char *format, ...) {
+    if (f_out == NULL) f_out = stdout;
+    va_list args;
+    va_start(args, format);
+    fprintf(f_out, "    ");
+    vfprintf(f_out, format, args);
+    fprintf(f_out, "\n");
+    va_end(args);
+}
+
+void emit_raw(const char *format, ...) {
+    if (f_out == NULL) f_out = stdout;
+    va_list args;
+    va_start(args, format);
+    vfprintf(f_out, format, args);
+    fprintf(f_out, "\n");
+    va_end(args);
+}
+
+/* Stacks for Control Flow Labels */
+int if_else_stack[500];
+int if_exit_stack[500];
+int if_stack_top = -1;
+
+void push_if_labels(int else_lbl, int exit_lbl) {
+    if_stack_top++;
+    if_else_stack[if_stack_top] = else_lbl;
+    if_exit_stack[if_stack_top] = exit_lbl;
+}
+
+int peek_if_else() {
+    return if_else_stack[if_stack_top];
+}
+
+int peek_if_exit() {
+    return if_exit_stack[if_stack_top];
+}
+
+void pop_if_labels() {
+    if_stack_top--;
+}
+
+int while_begin_stack[500];
+int while_exit_stack[500];
+int while_stack_top = -1;
+
+void push_while_labels(int begin_lbl, int exit_lbl) {
+    while_stack_top++;
+    while_begin_stack[while_stack_top] = begin_lbl;
+    while_exit_stack[while_stack_top] = exit_lbl;
+}
+
+int peek_while_begin() {
+    return while_begin_stack[while_stack_top];
+}
+
+int peek_while_exit() {
+    return while_exit_stack[while_stack_top];
+}
+
+void pop_while_labels() {
+    while_stack_top--;
+}
+
+const char* get_java_type_name(SymbolType type) {
+    if (type == TYPE_INTEGER) return "int";
+    if (type == TYPE_BOOLEAN) return "int";
+    if (type == TYPE_STRING) return "java.lang.String";
+    if (type == TYPE_REAL) return "double";
+    return "void";
+}
 %}
 
 %union {
@@ -120,6 +205,7 @@ Symbol *last_func = NULL;
 
 %type <type> type 
 %type <attr> expression
+%type <attr> optional_var_init
 %type <params> expression_list
 %%
 
@@ -129,18 +215,43 @@ program:
         push_scope();
         insert_symbol($2, CLASS_FUNC, TYPE_VOID);
         push_name($2);
+
+        current_class_name = strdup($2);
+        char filename[256];
+        sprintf(filename, "%s.j", $2);
+        f_out = fopen(filename, "w");
+        if (f_out == NULL) {
+            fprintf(stderr, "Error: Could not open file %s for writing\n", filename);
+            exit(1);
+        }
+
+        emit_raw("class %s", $2);
+        emit_raw("{");
+        next_local_index = 1;
     } ';' 
     declarations
-    subprogram_declarations
+    subprogram_declarations {
+        in_main = 1;
+        emit("method public static void main(java.lang.String[])");
+        emit("max_stack 15");
+        emit("max_locals 15");
+        emit_raw("    {");
+    }
     compound_statement_no_pop
     ID {
         char *start_id = pop_name();
-        if (strcmp(start_id, $8) != 0) {
-            fprintf(stderr, "Semantic Error: Program end ID '%s' does not match start ID '%s'.\n", $8, start_id);
+        if (strcmp(start_id, $9) != 0) {
+            fprintf(stderr, "Semantic Error: Program end ID '%s' does not match start ID '%s'.\n", $9, start_id);
         }
         free(start_id);
         dump();
         pop_scope();
+
+        emit("return");
+        emit_raw("    }");
+        emit_raw("}");
+        fclose(f_out);
+        f_out = NULL;
     }
     '.'
     ;
@@ -167,10 +278,34 @@ var_item:
     VAR identifier_list ':' type optional_var_init ';' {
         for (int i = 0; i < id_count; i++) {
             Symbol *s = insert_symbol(id_buffer[i], CLASS_VAR, $4);
-            if (s && is_array_decl) {
-                s->array_start = cur_array_start;
-                s->array_end = cur_array_end;
-                s->array_type = $4;
+            if (s) {
+                if (is_array_decl) {
+                    s->array_start = cur_array_start;
+                    s->array_end = cur_array_end;
+                    s->array_type = $4;
+                }
+                
+                if (current_level == 0 && !in_main) {
+                    /* Global variable */
+                    if ($5.type != TYPE_VOID) {
+                        if ($5.type == TYPE_BOOLEAN) {
+                            emit("field static int %s = %d", s->name, $5.val.b_val);
+                        } else {
+                            emit("field static int %s = %d", s->name, $5.val.i_val);
+                        }
+                    } else {
+                        emit("field static int %s", s->name);
+                    }
+                } else {
+                    /* Local variable */
+                    s->local_index = next_local_index++;
+                    if ($5.type != TYPE_VOID) {
+                        if (i < id_count - 1) {
+                            emit("dup");
+                        }
+                        emit("istore %d", s->local_index);
+                    }
+                }
             }
         }
         clear_buffer();
@@ -179,8 +314,8 @@ var_item:
     ;
 
 optional_var_init:
-    '=' expression
-    | /* empty */
+    '=' expression { $$ = $2; }
+    | /* empty */ { $$.type = TYPE_VOID; $$.is_const = 0; }
     ;
 
 identifier_list:
@@ -221,6 +356,15 @@ subprogram_decl:
         if (strcmp(start_id, $4) != 0) {
             fprintf(stderr, "Semantic Error: Subprogram end ID '%s' does not match start ID '%s' at line %d.\n", $4, start_id, linenum);
         }
+        
+        Symbol *s = lookup_symbol(start_id);
+        if (s && s->class == CLASS_PROC) {
+            emit("return");
+        } else {
+            emit("ireturn");
+        }
+        emit_raw("    }");
+
         free(start_id);
         dump();
         pop_scope();
@@ -231,7 +375,8 @@ subprogram_head:
     FUNCTION ID { 
         last_func = insert_symbol($2, CLASS_FUNC, TYPE_VOID);
         push_name($2);
-        push_scope(); 
+        push_scope();
+        next_local_index = 0;
     } formal_args ':' type ';' { 
         if (last_func) {
             last_func->type = $6;
@@ -239,18 +384,41 @@ subprogram_head:
                 last_func->params = create_type_node(param_buffer[i], last_func->params);
             }
         }
+        
+        char sig[1024] = "";
+        for (int i = 0; i < param_count; i++) {
+            if (i > 0) strcat(sig, ", ");
+            strcat(sig, get_java_type_name(param_buffer[i]));
+        }
+        emit("method public static %s %s(%s)", get_java_type_name($6), $2, sig);
+        emit("max_stack 15");
+        emit("max_locals 15");
+        emit_raw("    {");
+
         param_count = 0;
     }
     | PROCEDURE ID { 
         last_func = insert_symbol($2, CLASS_PROC, TYPE_VOID);
         push_name($2);
         push_scope(); 
+        next_local_index = 0;
     } formal_args ';' { 
         if (last_func) {
             for (int i = param_count - 1; i >= 0; i--) {
                 last_func->params = create_type_node(param_buffer[i], last_func->params);
             }
         }
+
+        char sig[1024] = "";
+        for (int i = 0; i < param_count; i++) {
+            if (i > 0) strcat(sig, ", ");
+            strcat(sig, get_java_type_name(param_buffer[i]));
+        }
+        emit("method public static void %s(%s)", $2, sig);
+        emit("max_stack 15");
+        emit("max_locals 15");
+        emit_raw("    {");
+
         param_count = 0;
     }
     ;
@@ -268,7 +436,10 @@ parameter_list:
 parameter_item:
     identifier_list_param ':' type {
         for (int i = 0; i < id_count; i++) {
-            insert_symbol(id_buffer[i], CLASS_PARAM, $3);
+            Symbol *s = insert_symbol(id_buffer[i], CLASS_PARAM, $3);
+            if (s) {
+                s->local_index = next_local_index++;
+            }
             add_param_type($3);
         }
         clear_buffer();
