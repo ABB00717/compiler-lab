@@ -101,7 +101,10 @@ int get_new_label() {
     return label_counter++;
 }
 
+int in_method = 0;
+
 void emit(const char *format, ...) {
+    if (!in_method) return;
     if (f_out == NULL) f_out = stdout;
     va_list args;
     va_start(args, format);
@@ -112,6 +115,26 @@ void emit(const char *format, ...) {
 }
 
 void emit_raw(const char *format, ...) {
+    if (!in_method) return;
+    if (f_out == NULL) f_out = stdout;
+    va_list args;
+    va_start(args, format);
+    vfprintf(f_out, format, args);
+    fprintf(f_out, "\n");
+    va_end(args);
+}
+
+void emit_decl(const char *format, ...) {
+    if (f_out == NULL) f_out = stdout;
+    va_list args;
+    va_start(args, format);
+    fprintf(f_out, "    ");
+    vfprintf(f_out, format, args);
+    fprintf(f_out, "\n");
+    va_end(args);
+}
+
+void emit_raw_decl(const char *format, ...) {
     if (f_out == NULL) f_out = stdout;
     va_list args;
     va_start(args, format);
@@ -225,17 +248,19 @@ program:
             exit(1);
         }
 
-        emit_raw("class %s", $2);
-        emit_raw("{");
+        emit_raw_decl("class %s", $2);
+        emit_raw_decl("{");
         next_local_index = 1;
+        in_method = 0;
     } ';' 
     declarations
     subprogram_declarations {
         in_main = 1;
-        emit("method public static void main(java.lang.String[])");
-        emit("max_stack 15");
-        emit("max_locals 15");
-        emit_raw("    {");
+        in_method = 1;
+        emit_decl("method public static void main(java.lang.String[])");
+        emit_decl("max_stack 15");
+        emit_decl("max_locals 15");
+        emit_raw_decl("    {");
     }
     compound_statement_no_pop
     ID {
@@ -248,10 +273,12 @@ program:
         pop_scope();
 
         emit("return");
-        emit_raw("    }");
-        emit_raw("}");
+        emit_raw_decl("    }");
+        emit_raw_decl("}");
         fclose(f_out);
         f_out = NULL;
+        in_main = 0;
+        in_method = 0;
     }
     '.'
     ;
@@ -289,12 +316,12 @@ var_item:
                     /* Global variable */
                     if ($5.type != TYPE_VOID) {
                         if ($5.type == TYPE_BOOLEAN) {
-                            emit("field static int %s = %d", s->name, $5.val.b_val);
+                            emit_decl("field static int %s = %d", s->name, $5.val.b_val);
                         } else {
-                            emit("field static int %s = %d", s->name, $5.val.i_val);
+                            emit_decl("field static int %s = %d", s->name, $5.val.i_val);
                         }
                     } else {
-                        emit("field static int %s", s->name);
+                        emit_decl("field static int %s", s->name);
                     }
                 } else {
                     /* Local variable */
@@ -363,11 +390,12 @@ subprogram_decl:
         } else {
             emit("ireturn");
         }
-        emit_raw("    }");
+        emit_raw_decl("    }");
 
         free(start_id);
         dump();
         pop_scope();
+        in_method = 0;
     }
     ;
 
@@ -377,6 +405,7 @@ subprogram_head:
         push_name($2);
         push_scope();
         next_local_index = 0;
+        in_method = 1;
     } formal_args ':' type ';' { 
         if (last_func) {
             last_func->type = $6;
@@ -390,10 +419,10 @@ subprogram_head:
             if (i > 0) strcat(sig, ", ");
             strcat(sig, get_java_type_name(param_buffer[i]));
         }
-        emit("method public static %s %s(%s)", get_java_type_name($6), $2, sig);
-        emit("max_stack 15");
-        emit("max_locals 15");
-        emit_raw("    {");
+        emit_decl("method public static %s %s(%s)", get_java_type_name($6), $2, sig);
+        emit_decl("max_stack 15");
+        emit_decl("max_locals 15");
+        emit_raw_decl("    {");
 
         param_count = 0;
     }
@@ -402,6 +431,7 @@ subprogram_head:
         push_name($2);
         push_scope(); 
         next_local_index = 0;
+        in_method = 1;
     } formal_args ';' { 
         if (last_func) {
             for (int i = param_count - 1; i >= 0; i--) {
@@ -414,10 +444,10 @@ subprogram_head:
             if (i > 0) strcat(sig, ", ");
             strcat(sig, get_java_type_name(param_buffer[i]));
         }
-        emit("method public static void %s(%s)", $2, sig);
-        emit("max_stack 15");
-        emit("max_locals 15");
-        emit_raw("    {");
+        emit_decl("method public static void %s(%s)", $2, sig);
+        emit_decl("max_stack 15");
+        emit_decl("max_locals 15");
+        emit_raw_decl("    {");
 
         param_count = 0;
     }
