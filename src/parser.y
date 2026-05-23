@@ -835,15 +835,25 @@ expression:
                 $$.val = s->val;
                 if (s->type == TYPE_BOOLEAN) {
                     emit("iconst_%d", s->val.b_val ? 1 : 0);
+                } else if (s->type == TYPE_STRING) {
+                    emit("ldc \"%s\"", s->val.s_val);
                 } else {
                     emit("sipush %d", s->val.i_val);
                 }
             } else {
                 $$.is_const = 0;
                 if (s->local_index >= 0) {
-                    emit("iload %d", s->local_index);
+                    if (s->type == TYPE_STRING) {
+                        emit("aload %d", s->local_index);
+                    } else {
+                        emit("iload %d", s->local_index);
+                    }
                 } else {
-                    emit("getstatic int %s.%s", current_class_name, s->name);
+                    if (s->type == TYPE_STRING) {
+                        emit("getstatic java.lang.String %s.%s", current_class_name, s->name);
+                    } else {
+                        emit("getstatic int %s.%s", current_class_name, s->name);
+                    }
                 }
             }
         } else {
@@ -895,219 +905,127 @@ expression:
     | '(' expression ')' { $$ = $2; }
     | '-' expression %prec UMINUS { 
         $$ = $2; 
-        if ($$.is_const) {
-            if ($$.type == TYPE_INTEGER) $$.val.i_val = -$$.val.i_val;
-            else if ($$.type == TYPE_REAL) $$.val.r_val = -$$.val.r_val;
-        } else {
-            emit("ineg");
-        }
+        $$.is_const = 0;
+        emit("ineg");
     }
     | NOT expression { 
         $$ = $2; 
-        if ($$.is_const && $$.type == TYPE_BOOLEAN) {
-            $$.val.b_val = !$$.val.b_val;
-        } else {
-            emit("iconst_1");
-            emit("ixor");
-        }
+        $$.is_const = 0;
+        emit("iconst_1");
+        emit("ixor");
     }
     | expression '+' expression { 
         $$.type = ($1.type == TYPE_REAL || $3.type == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER);
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) {
-            if ($$.type == TYPE_INTEGER) $$.val.i_val = $1.val.i_val + $3.val.i_val;
-            else {
-                double v1 = ($1.type == TYPE_INTEGER ? $1.val.i_val : $1.val.r_val);
-                double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
-                $$.val.r_val = v1 + v2;
-            }
-        } else {
-            emit("iadd");
-        }
+        $$.is_const = 0;
+        emit("iadd");
     }
     | expression '-' expression { 
         $$.type = ($1.type == TYPE_REAL || $3.type == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER);
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) {
-            if ($$.type == TYPE_INTEGER) $$.val.i_val = $1.val.i_val - $3.val.i_val;
-            else {
-                double v1 = ($1.type == TYPE_INTEGER ? $1.val.i_val : $1.val.r_val);
-                double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
-                $$.val.r_val = v1 - v2;
-            }
-        } else {
-            emit("isub");
-        }
+        $$.is_const = 0;
+        emit("isub");
     }
     | expression '*' expression { 
         $$.type = ($1.type == TYPE_REAL || $3.type == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER);
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) {
-            if ($$.type == TYPE_INTEGER) $$.val.i_val = $1.val.i_val * $3.val.i_val;
-            else {
-                double v1 = ($1.type == TYPE_INTEGER ? $1.val.i_val : $1.val.r_val);
-                double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
-                $$.val.r_val = v1 * v2;
-            }
-        } else {
-            emit("imul");
-        }
+        $$.is_const = 0;
+        emit("imul");
     }
     | expression '/' expression { 
-        $$.type = TYPE_REAL; 
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($3.is_const) {
-            double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
-            if (v2 == 0) fprintf(stderr, "Semantic Error: Division by zero at line %d.\n", linenum);
-        }
-        if ($$.is_const) {
-            double v1 = ($1.type == TYPE_INTEGER ? $1.val.i_val : $1.val.r_val);
-            double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
-            if (v2 != 0) $$.val.r_val = v1 / v2;
-        } else {
-            emit("idiv");
-        }
+        $$.type = ($1.type == TYPE_REAL || $3.type == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER);
+        $$.is_const = 0;
+        emit("idiv");
     }
     | expression MOD expression { 
         $$.type = TYPE_INTEGER; 
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($3.is_const && $3.val.i_val == 0) fprintf(stderr, "Semantic Error: Modulo by zero at line %d.\n", linenum);
-        if ($$.is_const && $3.val.i_val != 0) $$.val.i_val = $1.val.i_val % $3.val.i_val;
-        if (!$$.is_const) {
-            emit("irem");
-        }
+        $$.is_const = 0;
+        emit("irem");
     }
     | expression '<' expression { 
         $$.type = TYPE_BOOLEAN; 
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) {
-            double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
-            double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
-            $$.val.b_val = (v1 < v2);
-        } else {
-            emit("isub");
-            int l1 = get_new_label();
-            int l2 = get_new_label();
-            emit("iflt L%d", l1);
-            emit("iconst_0");
-            emit("goto L%d", l2);
-            emit_raw("L%d:", l1);
-            emit("iconst_1");
-            emit_raw("L%d:", l2);
-        }
+        $$.is_const = 0;
+        emit("isub");
+        int l1 = get_new_label();
+        int l2 = get_new_label();
+        emit("iflt L%d", l1);
+        emit("iconst_0");
+        emit("goto L%d", l2);
+        emit_raw("L%d:", l1);
+        emit("iconst_1");
+        emit_raw("L%d:", l2);
     }
     | expression LE expression { 
         $$.type = TYPE_BOOLEAN; 
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) {
-            double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
-            double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
-            $$.val.b_val = (v1 <= v2);
-        } else {
-            emit("isub");
-            int l1 = get_new_label();
-            int l2 = get_new_label();
-            emit("ifle L%d", l1);
-            emit("iconst_0");
-            emit("goto L%d", l2);
-            emit_raw("L%d:", l1);
-            emit("iconst_1");
-            emit_raw("L%d:", l2);
-        }
+        $$.is_const = 0;
+        emit("isub");
+        int l1 = get_new_label();
+        int l2 = get_new_label();
+        emit("ifle L%d", l1);
+        emit("iconst_0");
+        emit("goto L%d", l2);
+        emit_raw("L%d:", l1);
+        emit("iconst_1");
+        emit_raw("L%d:", l2);
     }
     | expression '=' expression { 
         $$.type = TYPE_BOOLEAN; 
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) {
-            double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
-            double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
-            $$.val.b_val = (v1 == v2);
-        } else {
-            emit("isub");
-            int l1 = get_new_label();
-            int l2 = get_new_label();
-            emit("ifeq L%d", l1);
-            emit("iconst_0");
-            emit("goto L%d", l2);
-            emit_raw("L%d:", l1);
-            emit("iconst_1");
-            emit_raw("L%d:", l2);
-        }
+        $$.is_const = 0;
+        emit("isub");
+        int l1 = get_new_label();
+        int l2 = get_new_label();
+        emit("ifeq L%d", l1);
+        emit("iconst_0");
+        emit("goto L%d", l2);
+        emit_raw("L%d:", l1);
+        emit("iconst_1");
+        emit_raw("L%d:", l2);
     }
     | expression GE expression { 
         $$.type = TYPE_BOOLEAN; 
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) {
-            double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
-            double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
-            $$.val.b_val = (v1 >= v2);
-        } else {
-            emit("isub");
-            int l1 = get_new_label();
-            int l2 = get_new_label();
-            emit("ifge L%d", l1);
-            emit("iconst_0");
-            emit("goto L%d", l2);
-            emit_raw("L%d:", l1);
-            emit("iconst_1");
-            emit_raw("L%d:", l2);
-        }
+        $$.is_const = 0;
+        emit("isub");
+        int l1 = get_new_label();
+        int l2 = get_new_label();
+        emit("ifge L%d", l1);
+        emit("iconst_0");
+        emit("goto L%d", l2);
+        emit_raw("L%d:", l1);
+        emit("iconst_1");
+        emit_raw("L%d:", l2);
     }
     | expression '>' expression { 
         $$.type = TYPE_BOOLEAN; 
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) {
-            double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
-            double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
-            $$.val.b_val = (v1 > v2);
-        } else {
-            emit("isub");
-            int l1 = get_new_label();
-            int l2 = get_new_label();
-            emit("ifgt L%d", l1);
-            emit("iconst_0");
-            emit("goto L%d", l2);
-            emit_raw("L%d:", l1);
-            emit("iconst_1");
-            emit_raw("L%d:", l2);
-        }
+        $$.is_const = 0;
+        emit("isub");
+        int l1 = get_new_label();
+        int l2 = get_new_label();
+        emit("ifgt L%d", l1);
+        emit("iconst_0");
+        emit("goto L%d", l2);
+        emit_raw("L%d:", l1);
+        emit("iconst_1");
+        emit_raw("L%d:", l2);
     }
     | expression NE expression { 
         $$.type = TYPE_BOOLEAN; 
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) {
-            double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
-            double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
-            $$.val.b_val = (v1 != v2);
-        } else {
-            emit("isub");
-            int l1 = get_new_label();
-            int l2 = get_new_label();
-            emit("ifne L%d", l1);
-            emit("iconst_0");
-            emit("goto L%d", l2);
-            emit_raw("L%d:", l1);
-            emit("iconst_1");
-            emit_raw("L%d:", l2);
-        }
+        $$.is_const = 0;
+        emit("isub");
+        int l1 = get_new_label();
+        int l2 = get_new_label();
+        emit("ifne L%d", l1);
+        emit("iconst_0");
+        emit("goto L%d", l2);
+        emit_raw("L%d:", l1);
+        emit("iconst_1");
+        emit_raw("L%d:", l2);
     }
     | expression AND expression { 
         $$.type = TYPE_BOOLEAN; 
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) {
-            $$.val.b_val = ($1.val.b_val && $3.val.b_val);
-        } else {
-            emit("iand");
-        }
+        $$.is_const = 0;
+        emit("iand");
     }
     | expression OR expression { 
         $$.type = TYPE_BOOLEAN; 
-        $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) {
-            $$.val.b_val = ($1.val.b_val || $3.val.b_val);
-        } else {
-            emit("ior");
-        }
+        $$.is_const = 0;
+        emit("ior");
     }
     ;
 
