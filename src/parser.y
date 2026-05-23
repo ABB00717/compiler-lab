@@ -641,6 +641,7 @@ expression:
         $$.type = TYPE_INTEGER; 
         $$.is_const = 1; 
         $$.val.i_val = $1; 
+        emit("sipush %d", $1);
     }
     | REAL_LIT { 
         $$.type = TYPE_REAL; 
@@ -651,16 +652,19 @@ expression:
         $$.type = TYPE_STRING; 
         $$.is_const = 1; 
         $$.val.s_val = strdup($1); 
+        emit("ldc \"%s\"", $1);
     }
     | TRUE { 
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 1; 
         $$.val.b_val = 1; 
+        emit("iconst_1");
     }
     | FALSE { 
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 1; 
         $$.val.b_val = 0; 
+        emit("iconst_0");
     }
     | ID { 
         check_id($1); 
@@ -670,8 +674,18 @@ expression:
             if (s->class == CLASS_CONST) {
                 $$.is_const = 1;
                 $$.val = s->val;
+                if (s->type == TYPE_BOOLEAN) {
+                    emit("iconst_%d", s->val.b_val ? 1 : 0);
+                } else {
+                    emit("sipush %d", s->val.i_val);
+                }
             } else {
                 $$.is_const = 0;
+                if (s->local_index >= 0) {
+                    emit("iload %d", s->local_index);
+                } else {
+                    emit("getstatic int %s.%s", current_class_name, s->name);
+                }
             }
         } else {
             $$.type = TYPE_VOID;
@@ -688,7 +702,7 @@ expression:
             if (s->array_type == TYPE_VOID) {
                 fprintf(stderr, "Semantic Error: '%s' is not an array at line %d.\n", $1, linenum);
             }
-            $$.type = s->type; // This should ideally be the element type
+            $$.type = s->type; 
         } else {
             $$.type = TYPE_VOID;
         }
@@ -705,6 +719,15 @@ expression:
                 fprintf(stderr, "Semantic Error: Procedure '%s' used in expression at line %d.\n", $1, linenum);
             }
             $$.type = s->type;
+            
+            char sig[1024] = "";
+            TypeList *curr = s->params;
+            while (curr) {
+                if (strlen(sig) > 0) strcat(sig, ", ");
+                strcat(sig, get_java_type_name(curr->type));
+                curr = curr->next;
+            }
+            emit("invokestatic %s %s.%s(%s)", get_java_type_name(s->type), current_class_name, s->name, sig);
         } else {
             $$.type = TYPE_VOID;
         }
@@ -716,11 +739,18 @@ expression:
         if ($$.is_const) {
             if ($$.type == TYPE_INTEGER) $$.val.i_val = -$$.val.i_val;
             else if ($$.type == TYPE_REAL) $$.val.r_val = -$$.val.r_val;
+        } else {
+            emit("ineg");
         }
     }
     | NOT expression { 
         $$ = $2; 
-        if ($$.is_const && $$.type == TYPE_BOOLEAN) $$.val.b_val = !$$.val.b_val;
+        if ($$.is_const && $$.type == TYPE_BOOLEAN) {
+            $$.val.b_val = !$$.val.b_val;
+        } else {
+            emit("iconst_1");
+            emit("ixor");
+        }
     }
     | expression '+' expression { 
         $$.type = ($1.type == TYPE_REAL || $3.type == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER);
@@ -732,6 +762,8 @@ expression:
                 double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
                 $$.val.r_val = v1 + v2;
             }
+        } else {
+            emit("iadd");
         }
     }
     | expression '-' expression { 
@@ -744,6 +776,8 @@ expression:
                 double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
                 $$.val.r_val = v1 - v2;
             }
+        } else {
+            emit("isub");
         }
     }
     | expression '*' expression { 
@@ -756,6 +790,8 @@ expression:
                 double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
                 $$.val.r_val = v1 * v2;
             }
+        } else {
+            emit("imul");
         }
     }
     | expression '/' expression { 
@@ -769,6 +805,8 @@ expression:
             double v1 = ($1.type == TYPE_INTEGER ? $1.val.i_val : $1.val.r_val);
             double v2 = ($3.type == TYPE_INTEGER ? $3.val.i_val : $3.val.r_val);
             if (v2 != 0) $$.val.r_val = v1 / v2;
+        } else {
+            emit("idiv");
         }
     }
     | expression MOD expression { 
@@ -776,6 +814,9 @@ expression:
         $$.is_const = ($1.is_const && $3.is_const);
         if ($3.is_const && $3.val.i_val == 0) fprintf(stderr, "Semantic Error: Modulo by zero at line %d.\n", linenum);
         if ($$.is_const && $3.val.i_val != 0) $$.val.i_val = $1.val.i_val % $3.val.i_val;
+        if (!$$.is_const) {
+            emit("irem");
+        }
     }
     | expression '<' expression { 
         $$.type = TYPE_BOOLEAN; 
@@ -784,6 +825,16 @@ expression:
             double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
             double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
             $$.val.b_val = (v1 < v2);
+        } else {
+            emit("isub");
+            int l1 = get_new_label();
+            int l2 = get_new_label();
+            emit("iflt L%d", l1);
+            emit("iconst_0");
+            emit("goto L%d", l2);
+            emit_raw("L%d:", l1);
+            emit("iconst_1");
+            emit_raw("L%d:", l2);
         }
     }
     | expression LE expression { 
@@ -793,6 +844,16 @@ expression:
             double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
             double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
             $$.val.b_val = (v1 <= v2);
+        } else {
+            emit("isub");
+            int l1 = get_new_label();
+            int l2 = get_new_label();
+            emit("ifle L%d", l1);
+            emit("iconst_0");
+            emit("goto L%d", l2);
+            emit_raw("L%d:", l1);
+            emit("iconst_1");
+            emit_raw("L%d:", l2);
         }
     }
     | expression '=' expression { 
@@ -802,6 +863,16 @@ expression:
             double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
             double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
             $$.val.b_val = (v1 == v2);
+        } else {
+            emit("isub");
+            int l1 = get_new_label();
+            int l2 = get_new_label();
+            emit("ifeq L%d", l1);
+            emit("iconst_0");
+            emit("goto L%d", l2);
+            emit_raw("L%d:", l1);
+            emit("iconst_1");
+            emit_raw("L%d:", l2);
         }
     }
     | expression GE expression { 
@@ -811,6 +882,16 @@ expression:
             double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
             double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
             $$.val.b_val = (v1 >= v2);
+        } else {
+            emit("isub");
+            int l1 = get_new_label();
+            int l2 = get_new_label();
+            emit("ifge L%d", l1);
+            emit("iconst_0");
+            emit("goto L%d", l2);
+            emit_raw("L%d:", l1);
+            emit("iconst_1");
+            emit_raw("L%d:", l2);
         }
     }
     | expression '>' expression { 
@@ -820,6 +901,16 @@ expression:
             double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
             double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
             $$.val.b_val = (v1 > v2);
+        } else {
+            emit("isub");
+            int l1 = get_new_label();
+            int l2 = get_new_label();
+            emit("ifgt L%d", l1);
+            emit("iconst_0");
+            emit("goto L%d", l2);
+            emit_raw("L%d:", l1);
+            emit("iconst_1");
+            emit_raw("L%d:", l2);
         }
     }
     | expression NE expression { 
@@ -829,17 +920,35 @@ expression:
             double v1 = ($1.type == TYPE_INTEGER ? (double)$1.val.i_val : $1.val.r_val);
             double v2 = ($3.type == TYPE_INTEGER ? (double)$3.val.i_val : $3.val.r_val);
             $$.val.b_val = (v1 != v2);
+        } else {
+            emit("isub");
+            int l1 = get_new_label();
+            int l2 = get_new_label();
+            emit("ifne L%d", l1);
+            emit("iconst_0");
+            emit("goto L%d", l2);
+            emit_raw("L%d:", l1);
+            emit("iconst_1");
+            emit_raw("L%d:", l2);
         }
     }
     | expression AND expression { 
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) $$.val.b_val = ($1.val.b_val && $3.val.b_val);
+        if ($$.is_const) {
+            $$.val.b_val = ($1.val.b_val && $3.val.b_val);
+        } else {
+            emit("iand");
+        }
     }
     | expression OR expression { 
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = ($1.is_const && $3.is_const);
-        if ($$.is_const) $$.val.b_val = ($1.val.b_val || $3.val.b_val);
+        if ($$.is_const) {
+            $$.val.b_val = ($1.val.b_val || $3.val.b_val);
+        } else {
+            emit("ior");
+        }
     }
     ;
 
