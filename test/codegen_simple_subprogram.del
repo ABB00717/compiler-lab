@@ -1,0 +1,26 @@
+program simpleSubprogram;
+
+var globalResult: integer;
+
+procedure logMessage(msg: string);
+begin
+  write "LOG: ";
+  writeln msg;
+end logMessage;
+
+function sumThrice(a: integer, b: integer, c: integer): integer;
+var temp: integer;
+begin
+  temp := a + b + c;
+  return temp;
+end sumThrice;
+
+begin
+  logMessage("Subprogram execution started");
+
+  globalResult := sumThrice(10, 20, 30);
+  write "sumThrice result (should be 60): ";
+  writeln globalResult;
+
+  logMessage("Subprogram execution finished");
+end simpleSubprogram.

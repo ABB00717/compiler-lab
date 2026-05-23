@@ -1,0 +1,42 @@
+program simpleArith;
+
+const X = 10;
+const FLAG = true;
+const STR = "Arithmetic and Relational Check";
+
+var a: integer = 5;
+var b: integer;
+var res: boolean;
+
+begin
+  writeln STR;
+  
+  b := a + X * 2;
+  write "b (should be 25): ";
+  writeln b;
+
+  b := (b - 5) / X;
+  write "b (should be 2): ";
+  writeln b;
+
+  b := -b;
+  write "b (should be -2): ";
+  writeln b;
+
+  b := 27 mod X;
+  write "b (should be 7): ";
+  writeln b;
+
+  // Comparison checks
+  res := b > a;
+  write "res (7 > 5, should be 1): ";
+  writeln res;
+
+  res := b = a;
+  write "res (7 = 5, should be 0): ";
+  writeln res;
+
+  res := b <> a;
+  write "res (7 <> 5, should be 1): ";
+  writeln res;
+end simpleArith.

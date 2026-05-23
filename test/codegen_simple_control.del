@@ -1,0 +1,42 @@
+program simpleControl;
+
+var i, sum: integer;
+
+begin
+  writeln "Control Flow Check";
+
+  // If-then-else check
+  i := 50;
+  if i > 20 then
+    writeln "If-then passes";
+  else
+    writeln "If-then fails";
+
+  // While loop check
+  i := 1;
+  sum := 0;
+  while i <= 5 do
+    begin
+      sum := sum + i;
+      i := i + 1;
+    end;
+  write "While loop sum (should be 15): ";
+  writeln sum;
+
+  // Repeat loop check
+  i := 5;
+  sum := 0;
+  repeat
+    sum := sum + i;
+    i := i - 1;
+  until i = 0;
+  write "Repeat loop sum (should be 15): ";
+  writeln sum;
+
+  // For loop check
+  sum := 0;
+  for i := 1 to 5 do
+    sum := sum + i;
+  write "For loop sum (should be 15): ";
+  writeln sum;
+end simpleControl.
