@@ -502,6 +502,12 @@ assignment_stmt:
             if (s->type != $3.type && !(s->type == TYPE_REAL && $3.type == TYPE_INTEGER)) {
                 fprintf(stderr, "Semantic Error: Type mismatch in assignment to '%s' at line %d.\n", $1, linenum);
             }
+            
+            if (s->local_index >= 0) {
+                emit("istore %d", s->local_index);
+            } else {
+                emit("putstatic int %s.%s", current_class_name, s->name);
+            }
         }
     }
     | ID '[' expression ']' ASSIGN expression { 
@@ -534,6 +540,15 @@ proc_invocation:
             } else if (s->class == CLASS_FUNC) {
                 fprintf(stderr, "Semantic Error: Only procedures can be called as statements, but '%s' is a function at line %d.\n", $1, linenum);
             }
+            
+            char sig[1024] = "";
+            TypeList *curr = s->params;
+            while (curr) {
+                if (strlen(sig) > 0) strcat(sig, ", ");
+                strcat(sig, get_java_type_name(curr->type));
+                curr = curr->next;
+            }
+            emit("invokestatic void %s.%s(%s)", current_class_name, s->name, sig);
         }
         check_params($1, $3);
     }
@@ -546,6 +561,8 @@ proc_invocation:
             } else if (s->class == CLASS_FUNC) {
                 fprintf(stderr, "Semantic Error: Only procedures can be called as statements, but '%s' is a function at line %d.\n", $1, linenum);
             }
+            
+            emit("invokestatic void %s.%s()", current_class_name, s->name);
         }
         check_params($1, NULL);
     }
@@ -562,10 +579,33 @@ identifier_list_read:
     ;
 
 write_stmt:
-    WRITE expression
-    | WRITE '(' expression_list ')'
-    | WRITELN expression
-    | WRITELN '(' expression_list ')'
+    WRITE expression {
+        emit("getstatic java.io.PrintStream java.lang.System.out");
+        emit("swap");
+        emit("invokevirtual void java.io.PrintStream.print(%s)", get_java_type_name($2.type));
+    }
+    | WRITE '(' expression_list ')' {
+        if ($3 != NULL) {
+            emit("getstatic java.io.PrintStream java.lang.System.out");
+            emit("swap");
+            emit("invokevirtual void java.io.PrintStream.print(%s)", get_java_type_name($3->type));
+        }
+    }
+    | WRITELN expression {
+        emit("getstatic java.io.PrintStream java.lang.System.out");
+        emit("swap");
+        emit("invokevirtual void java.io.PrintStream.println(%s)", get_java_type_name($2.type));
+    }
+    | WRITELN '(' expression_list ')' {
+        if ($3 == NULL) {
+            emit("getstatic java.io.PrintStream java.lang.System.out");
+            emit("invokevirtual void java.io.PrintStream.println()");
+        } else {
+            emit("getstatic java.io.PrintStream java.lang.System.out");
+            emit("swap");
+            emit("invokevirtual void java.io.PrintStream.println(%s)", get_java_type_name($3->type));
+        }
+    }
     ;
 
 return_stmt:
@@ -573,6 +613,7 @@ return_stmt:
         if (last_func && last_func->type != TYPE_VOID) {
             fprintf(stderr, "Semantic Error: Function '%s' must return a value at line %d.\n", last_func->name, linenum);
         }
+        emit("return");
     }
     | RETURN expression {
         if (last_func) {
@@ -582,6 +623,7 @@ return_stmt:
                 fprintf(stderr, "Semantic Error: Return type mismatch for function '%s' at line %d.\n", last_func->name, linenum);
             }
         }
+        emit("ireturn");
     }
     ;
 
@@ -594,33 +636,120 @@ struct_stmt:
     | repeat_stmt       /* repeat-until loops */
     ;
 
-if_stmt:
-    IF expression THEN statement %prec IF_WITHOUT_ELSE {
+if_header:
+    IF expression THEN {
         if ($2.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: IF condition must be boolean at line %d.\n", linenum);
+        int l_else = get_new_label();
+        int l_exit = get_new_label();
+        emit("ifeq L%d", l_else);
+        push_if_labels(l_else, l_exit);
     }
-    | IF expression THEN statement ELSE statement {
-        if ($2.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: IF condition must be boolean at line %d.\n", linenum);
+    ;
+
+if_stmt:
+    if_header statement %prec IF_WITHOUT_ELSE {
+        int l_else = peek_if_else();
+        emit_raw("L%d:", l_else);
+        pop_if_labels();
+    }
+    | if_header statement ELSE {
+        int l_else = peek_if_else();
+        int l_exit = peek_if_exit();
+        emit("goto L%d", l_exit);
+        emit_raw("L%d:", l_else);
+    } statement {
+        int l_exit = peek_if_exit();
+        emit_raw("L%d:", l_exit);
+        pop_if_labels();
     }
     ;
 
 while_stmt:
-    WHILE expression DO statement {
-        if ($2.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: WHILE condition must be boolean at line %d.\n", linenum);
+    WHILE {
+        int l_begin = get_new_label();
+        int l_exit = get_new_label();
+        emit_raw("L%d:", l_begin);
+        push_while_labels(l_begin, l_exit);
+    } expression DO {
+        if ($3.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: WHILE condition must be boolean at line %d.\n", linenum);
+        int l_exit = peek_while_exit();
+        emit("ifeq L%d", l_exit);
+    } statement {
+        int l_begin = peek_while_begin();
+        int l_exit = peek_while_exit();
+        emit("goto L%d", l_begin);
+        emit_raw("L%d:", l_exit);
+        pop_while_labels();
     }
     ;
 
 for_stmt:
-    FOR ID ASSIGN expression TO expression DO statement { 
-        check_id($2); 
-        if ($4.type != TYPE_INTEGER || $6.type != TYPE_INTEGER) {
-            fprintf(stderr, "Semantic Error: FOR loop bounds must be integer at line %d.\n", linenum);
+    FOR ID ASSIGN expression {
+        check_id($2);
+        if ($4.type != TYPE_INTEGER) {
+            fprintf(stderr, "Semantic Error: FOR loop bound must be integer at line %d.\n", linenum);
         }
+        Symbol *s = lookup_symbol($2);
+        if (s) {
+            if (s->local_index >= 0) {
+                emit("istore %d", s->local_index);
+            } else {
+                emit("putstatic int %s.%s", current_class_name, s->name);
+            }
+        }
+        int l_begin = get_new_label();
+        int l_exit = get_new_label();
+        emit_raw("L%d:", l_begin);
+        push_while_labels(l_begin, l_exit);
+    } TO expression DO {
+        if ($7.type != TYPE_INTEGER) {
+            fprintf(stderr, "Semantic Error: FOR loop bound must be integer at line %d.\n", linenum);
+        }
+        Symbol *s = lookup_symbol($2);
+        if (s) {
+            if (s->local_index >= 0) {
+                emit("iload %d", s->local_index);
+            } else {
+                emit("getstatic int %s.%s", current_class_name, s->name);
+            }
+        }
+        emit("swap");
+        emit("isub");
+        int l_exit = peek_while_exit();
+        emit("ifgt L%d", l_exit);
+    } statement {
+        Symbol *s = lookup_symbol($2);
+        if (s) {
+            if (s->local_index >= 0) {
+                emit("iload %d", s->local_index);
+                emit("sipush 1");
+                emit("iadd");
+                emit("istore %d", s->local_index);
+            } else {
+                emit("getstatic int %s.%s", current_class_name, s->name);
+                emit("sipush 1");
+                emit("iadd");
+                emit("putstatic int %s.%s", current_class_name, s->name);
+            }
+        }
+        int l_begin = peek_while_begin();
+        int l_exit = peek_while_exit();
+        emit("goto L%d", l_begin);
+        emit_raw("L%d:", l_exit);
+        pop_while_labels();
     }
     ;
 
 repeat_stmt:
-    REPEAT statement_list UNTIL expression {
-        if ($4.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: UNTIL condition must be boolean at line %d.\n", linenum);
+    REPEAT {
+        int l_begin = get_new_label();
+        emit_raw("L%d:", l_begin);
+        push_while_labels(l_begin, -1);
+    } statement_list UNTIL expression {
+        if ($5.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: UNTIL condition must be boolean at line %d.\n", linenum);
+        int l_begin = peek_while_begin();
+        emit("ifeq L%d", l_begin);
+        pop_while_labels();
     }
     ;
 
