@@ -1,0 +1,6 @@
+program realArith;
+var a, b: real;
+begin
+    a := 5.5;
+    b := a + 2.0;
+end realArith.

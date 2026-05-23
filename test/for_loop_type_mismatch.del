@@ -1,0 +1,8 @@
+program forLoopTypeMismatch;
+var s: string;
+begin
+    for s := 1 to 5 do
+    begin
+        writeln s;
+    end;
+end forLoopTypeMismatch.

@@ -1,0 +1,5 @@
+program arrayScalarMismatch;
+var a: array [1, 5] of integer;
+begin
+    a := 10;
+end arrayScalarMismatch.

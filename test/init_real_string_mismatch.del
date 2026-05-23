@@ -1,0 +1,4 @@
+program initRealStringMismatch;
+var x: real = "string";
+begin
+end initRealStringMismatch.

@@ -1,0 +1,4 @@
+program initTypeMismatch;
+var a: integer = "string";
+begin
+end initTypeMismatch.

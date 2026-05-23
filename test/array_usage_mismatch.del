@@ -1,0 +1,6 @@
+program arrayUsageMismatch;
+var a: array [1, 5] of integer;
+var b: integer;
+begin
+    b := a + 1;
+end arrayUsageMismatch.

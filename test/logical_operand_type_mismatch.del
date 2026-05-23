@@ -1,0 +1,7 @@
+program logicalOperandTypeMismatch;
+var b: boolean;
+begin
+    b := not "hello";
+    b := 3 and true;
+    b := false or "world";
+end logicalOperandTypeMismatch.

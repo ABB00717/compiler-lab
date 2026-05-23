@@ -306,6 +306,12 @@ var_item:
         for (int i = 0; i < id_count; i++) {
             Symbol *s = insert_symbol(id_buffer[i], CLASS_VAR, $4);
             if (s) {
+                if ($5.type != TYPE_VOID) {
+                    /* Check initializer type compatibility */
+                    if ($4 != $5.type && !($4 == TYPE_REAL && $5.type == TYPE_INTEGER)) {
+                        fprintf(stderr, "Semantic Error: Type mismatch in initialization of '%s' at line %d.\n", s->name, linenum);
+                    }
+                }
                 if (is_array_decl) {
                     s->array_start = cur_array_start;
                     s->array_end = cur_array_end;
@@ -529,6 +535,9 @@ assignment_stmt:
             if (s->class == CLASS_CONST) {
                 fprintf(stderr, "Semantic Error: Constant '%s' cannot be reassigned at line %d.\n", $1, linenum);
             }
+            if (s->array_type != TYPE_VOID) {
+                fprintf(stderr, "Semantic Error: '%s' is an array at line %d.\n", $1, linenum);
+            }
             if (s->type != $3.type && !(s->type == TYPE_REAL && $3.type == TYPE_INTEGER)) {
                 fprintf(stderr, "Semantic Error: Type mismatch in assignment to '%s' at line %d.\n", $1, linenum);
             }
@@ -721,6 +730,9 @@ for_stmt:
         }
         Symbol *s = lookup_symbol($2);
         if (s) {
+            if (s->type != TYPE_INTEGER) {
+                fprintf(stderr, "Semantic Error: FOR loop variable must be integer at line %d.\n", linenum);
+            }
             if (s->local_index >= 0) {
                 emit("istore %d", s->local_index);
             } else {
@@ -829,6 +841,9 @@ expression:
         check_id($1); 
         Symbol *s = lookup_symbol($1);
         if (s) {
+            if (s->array_type != TYPE_VOID) {
+                fprintf(stderr, "Semantic Error: '%s' is an array at line %d.\n", $1, linenum);
+            }
             $$.type = s->type;
             if (s->class == CLASS_CONST) {
                 $$.is_const = 1;
@@ -909,7 +924,11 @@ expression:
         emit("ineg");
     }
     | NOT expression { 
+        if ($2.type != TYPE_BOOLEAN) {
+            fprintf(stderr, "Semantic Error: Logical operator requires boolean operand at line %d.\n", linenum);
+        }
         $$ = $2; 
+        $$.type = TYPE_BOOLEAN;
         $$.is_const = 0;
         emit("iconst_1");
         emit("ixor");
@@ -1018,11 +1037,17 @@ expression:
         emit_raw("L%d:", l2);
     }
     | expression AND expression { 
+        if ($1.type != TYPE_BOOLEAN || $3.type != TYPE_BOOLEAN) {
+            fprintf(stderr, "Semantic Error: Logical operator requires boolean operand at line %d.\n", linenum);
+        }
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 0;
         emit("iand");
     }
     | expression OR expression { 
+        if ($1.type != TYPE_BOOLEAN || $3.type != TYPE_BOOLEAN) {
+            fprintf(stderr, "Semantic Error: Logical operator requires boolean operand at line %d.\n", linenum);
+        }
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 0;
         emit("ior");
