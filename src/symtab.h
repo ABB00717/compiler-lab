@@ -54,6 +54,8 @@ typedef struct Symbol {
     int array_end;
     SymbolType array_type;
 
+    int local_index;
+
     struct Symbol *next;
 } Symbol;
 

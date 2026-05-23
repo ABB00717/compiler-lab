@@ -46,6 +46,7 @@ Symbol* insert_symbol(const char *name, SymbolClass cl, SymbolType ty) {
     new_sym->array_start = 0;
     new_sym->array_end = 0;
     new_sym->array_type = TYPE_VOID;
+    new_sym->local_index = -1;
 
     new_sym->next = current_scope->symbols;
     current_scope->symbols = new_sym;
