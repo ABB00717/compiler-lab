@@ -13,11 +13,11 @@ void push_scope() {
 
 void pop_scope() {
     if (current_scope == NULL) return;
-    
+
     Scope *old_scope = current_scope;
     current_scope = old_scope->parent;
     current_level--;
-    
+
     Symbol *curr = old_scope->symbols;
     while (curr) {
         Symbol *next = curr->next;
@@ -28,19 +28,21 @@ void pop_scope() {
     free(old_scope);
 }
 
-Symbol* insert_symbol(const char *name, SymbolClass cl, SymbolType ty) {
+Symbol *insert_symbol(const char *name, SymbolClass cl, SymbolType ty) {
     if (lookup_symbol_local(name)) {
-        fprintf(stderr, "Semantic Error: Symbol '%s' already defined (level %d).\n", name, current_level);
+        fprintf(stderr,
+                "Semantic Error: Symbol '%s' already defined (level %d).\n",
+                name, current_level);
         return NULL;
     }
-    
+
     Symbol *new_sym = (Symbol *)malloc(sizeof(Symbol));
     new_sym->name = strdup(name);
     new_sym->class = cl;
     new_sym->type = ty;
     new_sym->scope_level = current_level;
     new_sym->params = NULL;
-    
+
     /* Initialize new fields */
     new_sym->val.i_val = 0;
     new_sym->array_start = 0;
@@ -50,7 +52,7 @@ Symbol* insert_symbol(const char *name, SymbolClass cl, SymbolType ty) {
 
     new_sym->next = current_scope->symbols;
     current_scope->symbols = new_sym;
-    
+
     return new_sym;
 }
 
@@ -71,7 +73,7 @@ Symbol *lookup_symbol(const char *name) {
 
 Symbol *lookup_symbol_local(const char *name) {
     if (current_scope == NULL) return NULL;
-    
+
     Symbol *curr = current_scope->symbols;
     while (curr) {
         if (strcmp(curr->name, name) == 0) {
@@ -82,6 +84,7 @@ Symbol *lookup_symbol_local(const char *name) {
     return NULL;
 }
 
+// Dump symbol table
 void dump() {
     if (current_scope == NULL) return;
     printf("\n--- Symbol Table (Level %d) ---\n", current_level);
@@ -92,11 +95,21 @@ void dump() {
     while (curr) {
         printf("%-20s", curr->name);
         switch (curr->class) {
-            case CLASS_VAR: printf(" [VAR]"); break;
-            case CLASS_CONST: printf(" [CONST]"); break;
-            case CLASS_FUNC: printf(" [FUNC]"); break;
-            case CLASS_PROC: printf(" [PROC]"); break;
-            case CLASS_PARAM: printf(" [PARAM]"); break;
+            case CLASS_VAR:
+                printf(" [VAR]");
+                break;
+            case CLASS_CONST:
+                printf(" [CONST]");
+                break;
+            case CLASS_FUNC:
+                printf(" [FUNC]");
+                break;
+            case CLASS_PROC:
+                printf(" [PROC]");
+                break;
+            case CLASS_PARAM:
+                printf(" [PARAM]");
+                break;
         }
         curr = curr->next;
         if (curr) printf("\n");
