@@ -45,7 +45,7 @@ typedef struct Symbol {
     SymbolType type;
     int scope_level;
     TypeList *params;
-    
+
     /* Constant value or Array properties */
     SymbolValue val;
 
@@ -54,6 +54,8 @@ typedef struct Symbol {
     int array_end;
     SymbolType array_type;
 
+    /* Symbol index for code generation. If less than 0, it means it's a global
+     * variable */
     int local_index;
 
     struct Symbol *next;
@@ -73,9 +75,9 @@ extern int current_level;
 /* Interface functions (snake_case) */
 void push_scope();
 void pop_scope();
-Symbol* insert_symbol(const char *name, SymbolClass cl, SymbolType ty);
-Symbol* lookup_symbol(const char *name);
-Symbol* lookup_symbol_local(const char *name);
+Symbol *insert_symbol(const char *name, SymbolClass cl, SymbolType ty);
+Symbol *lookup_symbol(const char *name);
+Symbol *lookup_symbol_local(const char *name);
 void dump();
 
 #endif

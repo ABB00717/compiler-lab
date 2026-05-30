@@ -235,10 +235,12 @@ const char* get_java_type_name(SymbolType type) {
 /* Program Structure: Entry point and overall structure of the Delphi- program */
 program:
     PROGRAM ID {
+        /* Establish the global lexical scope and register the program name */
         push_scope();
         insert_symbol($2, CLASS_FUNC, TYPE_VOID);
         push_name($2);
 
+        /* Open the target Jasmin file named after the program */
         current_class_name = strdup($2);
         char filename[256];
         sprintf(filename, "%s.j", $2);
@@ -248,13 +250,17 @@ program:
             exit(1);
         }
 
+        /* Emit JVM class declaration and open class braces */
         emit_raw_decl("class %s", $2);
         emit_raw_decl("{");
+        
+        /* Initialize register allocator, reserving slot 0 for main arguments */
         next_local_index = 1;
         in_method = 0;
     } ';' 
     declarations
     subprogram_declarations {
+        /* Transition into method-level code generation for the main method body */
         in_main = 1;
         in_method = 1;
         emit_decl("method public static void main(java.lang.String[])");
@@ -264,14 +270,18 @@ program:
     }
     compound_statement_no_pop
     ID {
+        /* Verify that program start and end identifier names match */
         char *start_id = pop_name();
         if (strcmp(start_id, $9) != 0) {
             fprintf(stderr, "Semantic Error: Program end ID '%s' does not match start ID '%s'.\n", $9, start_id);
         }
         free(start_id);
+        
+        /* Tear down lexical scopes and release local resources */
         dump();
         pop_scope();
 
+        /* Emit void return, close main method body, and close class declaration */
         emit("return");
         emit_raw_decl("    }");
         emit_raw_decl("}");
@@ -293,6 +303,7 @@ declarations:
 
 const_item:
     CONST ID '=' expression ';' {
+        /* Check that the assigned value is indeed a compile-time constant */
         if (!$4.is_const) {
             fprintf(stderr, "Semantic Error: Constant expression required for '%s' at line %d.\n", $2, linenum);
         }
@@ -303,11 +314,12 @@ const_item:
 
 var_item:
     VAR identifier_list ':' type optional_var_init ';' {
+        /* Process all identifiers defined in a single declaration line */
         for (int i = 0; i < id_count; i++) {
             Symbol *s = insert_symbol(id_buffer[i], CLASS_VAR, $4);
             if (s) {
+                /* If type is specified, validate that the initialization value matches the variable type */
                 if ($5.type != TYPE_VOID) {
-                    /* Check initializer type compatibility */
                     if ($4 != $5.type && !($4 == TYPE_REAL && $5.type == TYPE_INTEGER)) {
                         fprintf(stderr, "Semantic Error: Type mismatch in initialization of '%s' at line %d.\n", s->name, linenum);
                     }
@@ -319,7 +331,8 @@ var_item:
                 }
                 
                 if (current_level == 0 && !in_main) {
-                    /* Global variable */
+                    /* Global variables
+                     * Since it's in the global scope, avoid using "instruction." */
                     if ($5.type != TYPE_VOID) {
                         if ($5.type == TYPE_BOOLEAN) {
                             emit_decl("field static int %s = %d", s->name, $5.val.b_val);
@@ -330,9 +343,10 @@ var_item:
                         emit_decl("field static int %s", s->name);
                     }
                 } else {
-                    /* Local variable */
+                    /* Local variables */
                     s->local_index = next_local_index++;
                     if ($5.type != TYPE_VOID) {
+                        /* Copy initial value on stack for chained assignments, then store in local slot */
                         if (i < id_count - 1) {
                             emit("dup");
                         }
@@ -385,19 +399,22 @@ subprogram_decl:
     declarations
     compound_statement_no_pop
     ID {
+        /* Verify consistency between the subprogram start and end identifiers */
         char *start_id = pop_name();
         if (strcmp(start_id, $4) != 0) {
             fprintf(stderr, "Semantic Error: Subprogram end ID '%s' does not match start ID '%s' at line %d.\n", $4, start_id, linenum);
         }
         
+        /* Emit matching return instructions: void return for procedures, ireturn for functions */
         Symbol *s = lookup_symbol(start_id);
         if (s && s->class == CLASS_PROC) {
             emit("return");
         } else {
             emit("ireturn");
         }
+        
+        /* Close the subprogram method braces, restore lexical scope state, and disable method emission */
         emit_raw_decl("    }");
-
         free(start_id);
         dump();
         pop_scope();
@@ -407,12 +424,14 @@ subprogram_decl:
 
 subprogram_head:
     FUNCTION ID { 
+        /* Pre-register function, set local register allocator start, and open method scope */
         last_func = insert_symbol($2, CLASS_FUNC, TYPE_VOID);
         push_name($2);
         push_scope();
         next_local_index = 0;
         in_method = 1;
     } formal_args ':' type ';' { 
+        /* Register true return type and formal parameters list on function symbol */
         if (last_func) {
             last_func->type = $6;
             for (int i = param_count - 1; i >= 0; i--) {
@@ -420,11 +439,14 @@ subprogram_head:
             }
         }
         
+        /* Construct the JVM signature mapping formal parameters to descriptors */
         char sig[1024] = "";
         for (int i = 0; i < param_count; i++) {
             if (i > 0) strcat(sig, ", ");
             strcat(sig, get_java_type_name(param_buffer[i]));
         }
+        
+        /* Emit the function method header with stack and register limits */
         emit_decl("method public static %s %s(%s)", get_java_type_name($6), $2, sig);
         emit_decl("max_stack 15");
         emit_decl("max_locals 15");
@@ -433,23 +455,28 @@ subprogram_head:
         param_count = 0;
     }
     | PROCEDURE ID { 
+        /* Pre-register procedure, set local register allocator start, and open method scope */
         last_func = insert_symbol($2, CLASS_PROC, TYPE_VOID);
         push_name($2);
         push_scope(); 
         next_local_index = 0;
         in_method = 1;
     } formal_args ';' { 
+        /* Register formal parameters list on procedure symbol */
         if (last_func) {
             for (int i = param_count - 1; i >= 0; i--) {
                 last_func->params = create_type_node(param_buffer[i], last_func->params);
             }
         }
 
+        /* Construct the JVM signature mapping formal parameters to descriptors */
         char sig[1024] = "";
         for (int i = 0; i < param_count; i++) {
             if (i > 0) strcat(sig, ", ");
             strcat(sig, get_java_type_name(param_buffer[i]));
         }
+        
+        /* Emit the procedure method header with stack and register limits */
         emit_decl("method public static void %s(%s)", $2, sig);
         emit_decl("max_stack 15");
         emit_decl("max_locals 15");
@@ -532,6 +559,7 @@ assignment_stmt:
         check_id($1); 
         Symbol *s = lookup_symbol($1);
         if (s) {
+            /* Guard against reassigning constants and direct array bindings */
             if (s->class == CLASS_CONST) {
                 fprintf(stderr, "Semantic Error: Constant '%s' cannot be reassigned at line %d.\n", $1, linenum);
             }
@@ -542,6 +570,7 @@ assignment_stmt:
                 fprintf(stderr, "Semantic Error: Type mismatch in assignment to '%s' at line %d.\n", $1, linenum);
             }
             
+            /* Store the evaluated expression value from stack top into register or static field */
             if (s->local_index >= 0) {
                 emit("istore %d", s->local_index);
             } else {
@@ -574,12 +603,14 @@ proc_invocation:
         check_id($1); 
         Symbol *s = lookup_symbol($1);
         if (s) {
+            /* Standalone statement invocations must strictly be procedures, not functions */
             if (s->class != CLASS_PROC && s->class != CLASS_FUNC) {
                 fprintf(stderr, "Semantic Error: '%s' is not a function/procedure at line %d.\n", $1, linenum);
             } else if (s->class == CLASS_FUNC) {
                 fprintf(stderr, "Semantic Error: Only procedures can be called as statements, but '%s' is a function at line %d.\n", $1, linenum);
             }
             
+            /* Build JVM method signature parameter descriptors dynamically */
             char sig[1024] = "";
             TypeList *curr = s->params;
             while (curr) {
@@ -587,6 +618,8 @@ proc_invocation:
                 strcat(sig, get_java_type_name(curr->type));
                 curr = curr->next;
             }
+            
+            /* Emit static call signature referencing the class and target method */
             emit("invokestatic void %s.%s(%s)", current_class_name, s->name, sig);
         }
         check_params($1, $3);
@@ -601,6 +634,7 @@ proc_invocation:
                 fprintf(stderr, "Semantic Error: Only procedures can be called as statements, but '%s' is a function at line %d.\n", $1, linenum);
             }
             
+            /* Invoke procedure with empty arguments */
             emit("invokestatic void %s.%s()", current_class_name, s->name);
         }
         check_params($1, NULL);
@@ -619,6 +653,7 @@ identifier_list_read:
 
 write_stmt:
     WRITE expression {
+        /* Print expression: load PrintStream reference, swap, and call print() */
         emit("getstatic java.io.PrintStream java.lang.System.out");
         emit("swap");
         emit("invokevirtual void java.io.PrintStream.print(%s)", get_java_type_name($2.type));
@@ -626,20 +661,27 @@ write_stmt:
     | WRITE '(' expression_list ')' {
         if ($3 != NULL) {
             emit("getstatic java.io.PrintStream java.lang.System.out");
+            /* TODO: This is a serious bug; swapping "var1, var2, func" won't have the intended effect,
+             * though project 3 won't reach this point for now. */
             emit("swap");
             emit("invokevirtual void java.io.PrintStream.print(%s)", get_java_type_name($3->type));
         }
     }
     | WRITELN expression {
+        /* Print line expression: load PrintStream reference, swap, and call println() */
         emit("getstatic java.io.PrintStream java.lang.System.out");
         emit("swap");
         emit("invokevirtual void java.io.PrintStream.println(%s)", get_java_type_name($2.type));
     }
     | WRITELN '(' expression_list ')' {
+        /* TODO: This is a serious bug; swapping "var1, var2, func" won't have the intended effect,
+         * though project 3 won't reach this point for now. */
         if ($3 == NULL) {
+            /* Print newline only */
             emit("getstatic java.io.PrintStream java.lang.System.out");
             emit("invokevirtual void java.io.PrintStream.println()");
         } else {
+            /* Print expression with newline */
             emit("getstatic java.io.PrintStream java.lang.System.out");
             emit("swap");
             emit("invokevirtual void java.io.PrintStream.println(%s)", get_java_type_name($3->type));
@@ -662,6 +704,7 @@ return_stmt:
                 fprintf(stderr, "Semantic Error: Return type mismatch for function '%s' at line %d.\n", last_func->name, linenum);
             }
         }
+        /* Emits ireturn since functions return int-compatible boolean/integer types */
         emit("ireturn");
     }
     ;
@@ -676,8 +719,12 @@ struct_stmt:
     ;
 
 if_header:
+    /* TODO: The implementation of this if branch is so weird. 
+     * logically, it should be !else to skip it. */
     IF expression THEN {
         if ($2.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: IF condition must be boolean at line %d.\n", linenum);
+        
+        /* If condition is false (0), jump to else target branch. Push labels onto stacks. */
         int l_else = get_new_label();
         int l_exit = get_new_label();
         emit("ifeq L%d", l_else);
@@ -687,16 +734,19 @@ if_header:
 
 if_stmt:
     if_header statement %prec IF_WITHOUT_ELSE {
+        /* Resolve the target label for the false/else branch */
         int l_else = peek_if_else();
         emit_raw("L%d:", l_else);
         pop_if_labels();
     }
     | if_header statement ELSE {
+        /* Emit unconditional exit jump at end of true branch, then place else target label */
         int l_else = peek_if_else();
         int l_exit = peek_if_exit();
         emit("goto L%d", l_exit);
         emit_raw("L%d:", l_else);
     } statement {
+        /* Resolve exit target label at the end of the else branch */
         int l_exit = peek_if_exit();
         emit_raw("L%d:", l_exit);
         pop_if_labels();
@@ -705,15 +755,19 @@ if_stmt:
 
 while_stmt:
     WHILE {
+        /* Allocate unique loop start and exit labels, then place loop entry target */
         int l_begin = get_new_label();
         int l_exit = get_new_label();
         emit_raw("L%d:", l_begin);
         push_while_labels(l_begin, l_exit);
     } expression DO {
         if ($3.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: WHILE condition must be boolean at line %d.\n", linenum);
+        
+        /* Jump to exit label if condition evaluates to false (0) */
         int l_exit = peek_while_exit();
         emit("ifeq L%d", l_exit);
     } statement {
+        /* Repeat cycle by jumping back to loop entry, then place exit label target */
         int l_begin = peek_while_begin();
         int l_exit = peek_while_exit();
         emit("goto L%d", l_begin);
@@ -733,12 +787,16 @@ for_stmt:
             if (s->type != TYPE_INTEGER) {
                 fprintf(stderr, "Semantic Error: FOR loop variable must be integer at line %d.\n", linenum);
             }
+            
+            /* Initialize the loop control variable with the start bound expression */
             if (s->local_index >= 0) {
                 emit("istore %d", s->local_index);
             } else {
                 emit("putstatic int %s.%s", current_class_name, s->name);
             }
         }
+        
+        /* Place the loop entry label target and record boundary targets */
         int l_begin = get_new_label();
         int l_exit = get_new_label();
         emit_raw("L%d:", l_begin);
@@ -749,19 +807,26 @@ for_stmt:
         }
         Symbol *s = lookup_symbol($2);
         if (s) {
+            /* Load loop control variable value onto the operand stack */
             if (s->local_index >= 0) {
                 emit("iload %d", s->local_index);
             } else {
                 emit("getstatic int %s.%s", current_class_name, s->name);
             }
         }
+        
+        /* Compare index against limit bound by subtraction. Exit loop if index > limit (isub > 0).
+         * This's what the stack looks like rn: [..., index, limit], what we want is "if (index - limit >= 0) then_exit",
+         * so we have to swap them. */
         emit("swap");
         emit("isub");
         int l_exit = peek_while_exit();
+        /* TODO: change this to `iflt` */
         emit("ifgt L%d", l_exit);
     } statement {
         Symbol *s = lookup_symbol($2);
         if (s) {
+            /* Increment loop control variable by constant value 1 */
             if (s->local_index >= 0) {
                 emit("iload %d", s->local_index);
                 emit("sipush 1");
@@ -774,6 +839,8 @@ for_stmt:
                 emit("putstatic int %s.%s", current_class_name, s->name);
             }
         }
+        
+        /* Repeat cycle by jumping back to loop entry, then place exit label target */
         int l_begin = peek_while_begin();
         int l_exit = peek_while_exit();
         emit("goto L%d", l_begin);
@@ -784,11 +851,14 @@ for_stmt:
 
 repeat_stmt:
     REPEAT {
+        /* Allocate and place loop entry label target */
         int l_begin = get_new_label();
         emit_raw("L%d:", l_begin);
         push_while_labels(l_begin, -1);
     } statement_list UNTIL expression {
         if ($5.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: UNTIL condition must be boolean at line %d.\n", linenum);
+        
+        /* Jump back to loop entry target if the condition top evaluations to false (0) */
         int l_begin = peek_while_begin();
         emit("ifeq L%d", l_begin);
         pop_while_labels();
@@ -812,6 +882,8 @@ expression:
         $$.type = TYPE_INTEGER; 
         $$.is_const = 1; 
         $$.val.i_val = $1; 
+        
+        /* Load integer literal value onto JVM stack using sipush */
         emit("sipush %d", $1);
     }
     | REAL_LIT { 
@@ -823,18 +895,24 @@ expression:
         $$.type = TYPE_STRING; 
         $$.is_const = 1; 
         $$.val.s_val = strdup($1); 
+        
+        /* Load string reference using ldc */
         emit("ldc \"%s\"", $1);
     }
     | TRUE { 
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 1; 
         $$.val.b_val = 1; 
+        
+        /* Load true boolean flag value 1 using iconst_1 */
         emit("iconst_1");
     }
     | FALSE { 
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 1; 
         $$.val.b_val = 0; 
+        
+        /* Load false boolean flag value 0 using iconst_0 */
         emit("iconst_0");
     }
     | ID { 
@@ -846,6 +924,7 @@ expression:
             }
             $$.type = s->type;
             if (s->class == CLASS_CONST) {
+                /* For constants, we've already know the value during compile-time. So just hardcode it. */
                 $$.is_const = 1;
                 $$.val = s->val;
                 if (s->type == TYPE_BOOLEAN) {
@@ -858,12 +937,14 @@ expression:
             } else {
                 $$.is_const = 0;
                 if (s->local_index >= 0) {
+                    /* Load value from JVM local register: aload for String, iload for integers/booleans */
                     if (s->type == TYPE_STRING) {
                         emit("aload %d", s->local_index);
                     } else {
                         emit("iload %d", s->local_index);
                     }
                 } else {
+                    /* Load value from JVM static field: getstatic for String or integers/booleans */
                     if (s->type == TYPE_STRING) {
                         emit("getstatic java.lang.String %s.%s", current_class_name, s->name);
                     } else {
@@ -877,6 +958,7 @@ expression:
         }
     }
     | ID '[' expression ']' { 
+        /* proj3.pdf does not say that we need to use arrays */
         check_id($1); 
         if ($3.type != TYPE_INTEGER) {
             fprintf(stderr, "Semantic Error: Array index must be integer at line %d.\n", linenum);
@@ -904,6 +986,7 @@ expression:
             }
             $$.type = s->type;
             
+            /* Build JVM method signature parameter descriptors dynamically */
             char sig[1024] = "";
             TypeList *curr = s->params;
             while (curr) {
@@ -911,6 +994,8 @@ expression:
                 strcat(sig, get_java_type_name(curr->type));
                 curr = curr->next;
             }
+            
+            /* Emit static call signature and push the returned method result onto stack */
             emit("invokestatic %s %s.%s(%s)", get_java_type_name(s->type), current_class_name, s->name, sig);
         } else {
             $$.type = TYPE_VOID;
@@ -921,6 +1006,8 @@ expression:
     | '-' expression %prec UMINUS { 
         $$ = $2; 
         $$.is_const = 0;
+        
+        /* Negate the integer value on stack top using ineg */
         emit("ineg");
     }
     | NOT expression { 
@@ -930,37 +1017,52 @@ expression:
         $$ = $2; 
         $$.type = TYPE_BOOLEAN;
         $$.is_const = 0;
+        
+        /* Invert boolean flag on stack top by performing logical XOR with constant 1. How smart xD! */
         emit("iconst_1");
         emit("ixor");
     }
     | expression '+' expression { 
         $$.type = ($1.type == TYPE_REAL || $3.type == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER);
         $$.is_const = 0;
+        
+        /* Perform integer addition using iadd */
         emit("iadd");
     }
     | expression '-' expression { 
         $$.type = ($1.type == TYPE_REAL || $3.type == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER);
         $$.is_const = 0;
+        
+        /* Perform integer subtraction using isub */
         emit("isub");
     }
     | expression '*' expression { 
         $$.type = ($1.type == TYPE_REAL || $3.type == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER);
         $$.is_const = 0;
+        
+        /* Perform integer multiplication using imul */
         emit("imul");
     }
     | expression '/' expression { 
         $$.type = ($1.type == TYPE_REAL || $3.type == TYPE_REAL ? TYPE_REAL : TYPE_INTEGER);
         $$.is_const = 0;
+        
+        /* Perform integer division using idiv */
         emit("idiv");
     }
     | expression MOD expression { 
         $$.type = TYPE_INTEGER; 
         $$.is_const = 0;
+        
+        /* Perform integer modulo/remainder operation using irem */
         emit("irem");
     }
+    /* TODO: optimize conditions for constants */
     | expression '<' expression { 
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 0;
+        
+        /* Subtract the operands, then conditionally branch if the difference is negative (< 0) */
         emit("isub");
         int l1 = get_new_label();
         int l2 = get_new_label();
@@ -974,6 +1076,8 @@ expression:
     | expression LE expression { 
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 0;
+        
+        /* Subtract the operands, then conditionally branch if the difference is <= 0 */
         emit("isub");
         int l1 = get_new_label();
         int l2 = get_new_label();
@@ -987,6 +1091,8 @@ expression:
     | expression '=' expression { 
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 0;
+        
+        /* Subtract the operands, then conditionally branch if the difference is equal to 0 */
         emit("isub");
         int l1 = get_new_label();
         int l2 = get_new_label();
@@ -1000,6 +1106,8 @@ expression:
     | expression GE expression { 
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 0;
+        
+        /* Subtract the operands, then conditionally branch if the difference is >= 0 */
         emit("isub");
         int l1 = get_new_label();
         int l2 = get_new_label();
@@ -1013,6 +1121,8 @@ expression:
     | expression '>' expression { 
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 0;
+        
+        /* Subtract the operands, then conditionally branch if the difference is positive (> 0) */
         emit("isub");
         int l1 = get_new_label();
         int l2 = get_new_label();
@@ -1026,6 +1136,8 @@ expression:
     | expression NE expression { 
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 0;
+        
+        /* Subtract the operands, then conditionally branch if the difference is non-zero */
         emit("isub");
         int l1 = get_new_label();
         int l2 = get_new_label();
@@ -1042,6 +1154,8 @@ expression:
         }
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 0;
+        
+        /* Perform bitwise AND using iand */
         emit("iand");
     }
     | expression OR expression { 
@@ -1050,6 +1164,8 @@ expression:
         }
         $$.type = TYPE_BOOLEAN; 
         $$.is_const = 0;
+        
+        /* Perform bitwise OR using ior */
         emit("ior");
     }
     ;
