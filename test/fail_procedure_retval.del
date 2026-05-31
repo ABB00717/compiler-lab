@@ -1,0 +1,12 @@
+program procedureRetval;
+
+var x: integer;
+
+procedure dummy;
+begin
+  return 42; // Procedures cannot return a value
+end dummy;
+
+begin
+  x := dummy; // Cannot assign procedure call to variable
+end procedureRetval.

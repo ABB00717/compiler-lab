@@ -1,0 +1,27 @@
+program heavySubprograms;
+
+procedure printStats(count: integer, label: string, ratio: integer);
+var val1, val2: integer;
+begin
+  val1 := count * 2;
+  val2 := ratio + val1;
+  write label;
+  write " -> count: ";
+  write count;
+  write ", ratio: ";
+  write ratio;
+  write ", calculated: ";
+  writeln val2;
+end printStats;
+
+function computeRatio(base: integer, multiplier: integer): integer;
+var temp1, temp2: integer;
+begin
+  temp1 := base * multiplier;
+  temp2 := temp1 + base;
+  return temp2;
+end computeRatio;
+
+begin
+  printStats(100, "Core Metric", computeRatio(5, 10));
+end heavySubprograms.

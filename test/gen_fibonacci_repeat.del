@@ -1,0 +1,27 @@
+program fibRepeat;
+var count, limit: integer;
+var f1, f2, next: integer;
+begin
+  count := 1;
+  limit := 8;
+  f1 := 0;
+  f2 := 1;
+  
+  write "Fibonacci: ";
+  write f1;
+  write " ";
+  write f2;
+  write " ";
+  
+  repeat
+  begin
+    next := f1 + f2;
+    write next;
+    write " ";
+    f1 := f2;
+    f2 := next;
+    count := count + 1;
+  end
+  until (count >= limit);
+  writeln "";
+end fibRepeat.

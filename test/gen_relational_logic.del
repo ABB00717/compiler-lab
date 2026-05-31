@@ -1,0 +1,21 @@
+program relationalLogic;
+
+var x, y: integer;
+var r1, r2, r3, r4, r5, r6: boolean;
+
+begin
+  x := 7;
+  y := 12;
+
+  r1 := x < y;
+  r2 := x <= y;
+  r3 := x > y;
+  r4 := x >= y;
+  r5 := x = y;
+  r6 := x <> y;
+
+  if (r1 and r2 and (not r3) and (not r4) and (not r5) and r6) then
+    writeln "Relational logic passes perfectly!";
+  else
+    writeln "Relational logic fails!";
+end relationalLogic.

@@ -1,0 +1,16 @@
+program callChain;
+
+function cube(x: integer): integer;
+begin
+  return x * x * x;
+end cube;
+
+function sumOfCubes(a: integer, b: integer): integer;
+begin
+  return cube(a) + cube(b);
+end sumOfCubes;
+
+begin
+  write "Sum of cubes of 3 and 4 (should be 27 + 64 = 91): ";
+  writeln sumOfCubes(3, 4);
+end callChain.

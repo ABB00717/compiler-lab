@@ -1,0 +1,23 @@
+program nestedIfs;
+
+var val: integer;
+
+begin
+  val := 5;
+  if (val > 1) then
+    if (val > 2) then
+      if (val > 3) then
+        if (val > 4) then
+          if (val > 5) then
+            writeln "Greater than 5";
+          else
+            writeln "Exactly 5";
+        else
+          writeln "3 or 4";
+      else
+        writeln "2";
+    else
+      writeln "1";
+  else
+    writeln "0 or less";
+end nestedIfs.

@@ -1,0 +1,15 @@
+program complexArithmetic;
+var a, b, c, d: integer;
+var res: integer;
+begin
+  a := 100;
+  b := 3;
+  c := 7;
+  d := 15;
+  
+  // (100 - 3 * 7) + (15 mod 7) * 2 = (100 - 21) + (1) * 2 = 79 + 2 = 81
+  res := (a - b * c) + (d mod c) * 2;
+  
+  write "Calculated (should be 81): ";
+  writeln res;
+end complexArithmetic.

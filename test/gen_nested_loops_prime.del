@@ -1,0 +1,29 @@
+program primeFinder;
+var n, i, count: integer;
+var isPrime: boolean;
+begin
+  count := 0;
+  for n := 2 to 20 do
+  begin
+    isPrime := true;
+    i := 2;
+    while (i * i <= n) do
+    begin
+      if (n mod i = 0) then
+      begin
+        isPrime := false;
+      end;
+      i := i + 1;
+    end;
+    
+    if (isPrime) then
+    begin
+      write n;
+      write " ";
+      count := count + 1;
+    end;
+  end;
+  writeln "";
+  write "Total primes found (should be 8): ";
+  writeln count;
+end primeFinder.

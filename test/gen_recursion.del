@@ -1,0 +1,14 @@
+program recursiveGCD;
+
+function gcd(a: integer, b: integer): integer;
+begin
+  if (b = 0) then
+    return a;
+  else
+    return gcd(b, a mod b);
+end gcd;
+
+begin
+  write "GCD of 48 and 18 is: ";
+  writeln gcd(48, 18);
+end recursiveGCD.

@@ -26,6 +26,16 @@ VALID_TESTS=(
     "test/codegen_simple_arith.del"
     "test/codegen_simple_control.del"
     "test/codegen_simple_subprogram.del"
+    "test/gen_nested_loops.del"
+    "test/gen_recursion.del"
+    "test/gen_chained_assignments.del"
+    "test/gen_relational_logic.del"
+    "test/stress_heavy_subprograms.del"
+    "test/stress_extreme_nested_ifs.del"
+    "test/gen_complex_arithmetic.del"
+    "test/gen_nested_loops_prime.del"
+    "test/gen_fibonacci_repeat.del"
+    "test/gen_function_call_chain.del"
 )
 
 # Run valid execution tests
@@ -44,17 +54,8 @@ for test_file in "${VALID_TESTS[@]}"; do
         continue
     fi
     
-    # Extract class name from path or contents
-    filename=$(basename -- "$test_file")
-    classname="${filename%.*}"
-    # Simple heuristic to match Pascal casing or class name
-    if [ "$classname" == "core_hello" ]; then classname="entryPoint"; fi
-    if [ "$classname" == "core_sample" ]; then classname="logicModule"; fi
-    if [ "$classname" == "algo_fibonacci" ]; then classname="sequenceGen"; fi
-    if [ "$classname" == "algo_summation" ]; then classname="accumulationLoop"; fi
-    if [ "$classname" == "codegen_simple_arith" ]; then classname="simpleArith"; fi
-    if [ "$classname" == "codegen_simple_control" ]; then classname="simpleControl"; fi
-    if [ "$classname" == "codegen_simple_subprogram" ]; then classname="simpleSubprogram"; fi
+    # Extract class name dynamically from program declaration in source file
+    classname=$(grep -i "program" "$test_file" | sed -n 's/.*program[[:space:]]\+\([a-zA-Z0-9_]\+\).*/\1/p' | head -n 1)
     
     j_file="${classname}.j"
     class_file="${classname}.class"
@@ -96,6 +97,9 @@ SEMANTIC_FAIL_TESTS=(
     "test/fail_duplicate_symbol.del"
     "test/fail_symbol_undefined.del"
     "test/fail_assignment_type.del"
+    "test/fail_argument_type.del"
+    "test/fail_array_index_type.del"
+    "test/fail_procedure_retval.del"
 )
 
 for test_file in "${SEMANTIC_FAIL_TESTS[@]}"; do
