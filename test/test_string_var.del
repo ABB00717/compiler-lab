@@ -1,0 +1,17 @@
+program testStringVar;
+
+var globalStr: string = "Global Hello";
+
+procedure testLocal;
+var localStr: string;
+begin
+  localStr := "Local Hello";
+  writeln localStr;
+end testLocal;
+
+begin
+  writeln globalStr;
+  globalStr := "Global Modified";
+  writeln globalStr;
+  testLocal;
+end testStringVar.

@@ -336,11 +336,17 @@ var_item:
                     if ($5.type != TYPE_VOID) {
                         if ($5.type == TYPE_BOOLEAN) {
                             emit_decl("field static int %s = %d", s->name, $5.val.b_val);
+                        } else if ($5.type == TYPE_STRING) {
+                            emit_decl("field static java.lang.String %s", s->name);
                         } else {
                             emit_decl("field static int %s = %d", s->name, $5.val.i_val);
                         }
                     } else {
-                        emit_decl("field static int %s", s->name);
+                        if (s->type == TYPE_STRING) {
+                            emit_decl("field static java.lang.String %s", s->name);
+                        } else {
+                            emit_decl("field static int %s", s->name);
+                        }
                     }
                 } else {
                     /* Local variables */
@@ -350,7 +356,11 @@ var_item:
                         if (i < id_count - 1) {
                             emit("dup");
                         }
-                        emit("istore %d", s->local_index);
+                        if (s->type == TYPE_STRING) {
+                            emit("astore %d", s->local_index);
+                        } else {
+                            emit("istore %d", s->local_index);
+                        }
                     }
                 }
             }
@@ -572,9 +582,17 @@ assignment_stmt:
             
             /* Store the evaluated expression value from stack top into register or static field */
             if (s->local_index >= 0) {
-                emit("istore %d", s->local_index);
+                if (s->type == TYPE_STRING) {
+                    emit("astore %d", s->local_index);
+                } else {
+                    emit("istore %d", s->local_index);
+                }
             } else {
-                emit("putstatic int %s.%s", current_class_name, s->name);
+                if (s->type == TYPE_STRING) {
+                    emit("putstatic java.lang.String %s.%s", current_class_name, s->name);
+                } else {
+                    emit("putstatic int %s.%s", current_class_name, s->name);
+                }
             }
         }
     }
