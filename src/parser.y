@@ -719,8 +719,8 @@ struct_stmt:
     ;
 
 if_header:
-    /* TODO: The implementation of this if branch is so weird. 
-     * logically, it should be !else to skip it. */
+    /* Typically, it should be !else to skip it.
+     * However, since yacc handle code linearly, doing so is much easier to implement */
     IF expression THEN {
         if ($2.type != TYPE_BOOLEAN) fprintf(stderr, "Semantic Error: IF condition must be boolean at line %d.\n", linenum);
         
@@ -733,6 +733,7 @@ if_header:
     ;
 
 if_stmt:
+    /* Equals to `if_header statement {` without warnings */
     if_header statement %prec IF_WITHOUT_ELSE {
         /* Resolve the target label for the false/else branch */
         int l_else = peek_if_else();
